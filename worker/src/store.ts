@@ -9,39 +9,43 @@ export class StoreConflict extends Error {
 }
 
 export class Store {
+  databaseCalls = 0;
+  databaseMilliseconds = 0;
+
   constructor(public db: D1Database) {}
+
+  private async measure<T>(operation: () => Promise<T>): Promise<T> {
+    const started = performance.now();
+    this.databaseCalls += 1;
+    try {
+      return await operation();
+    } finally {
+      this.databaseMilliseconds += performance.now() - started;
+    }
+  }
 
   one<T = Record<string, unknown>>(
     sql: string,
     ...bindings: unknown[]
   ): Promise<T | null> {
-    return this.db
-      .prepare(sql)
-      .bind(...bindings)
-      .first<T>();
+    return this.measure(() => this.db.prepare(sql).bind(...bindings).first<T>());
   }
 
   async all<T = Record<string, unknown>>(
     sql: string,
     ...bindings: unknown[]
   ): Promise<T[]> {
-    const result = await this.db
-      .prepare(sql)
-      .bind(...bindings)
-      .all<T>();
+    const result = await this.measure(() => this.db.prepare(sql).bind(...bindings).all<T>());
     return result.results;
   }
 
   run(sql: string, ...bindings: unknown[]): Promise<D1Result> {
-    return this.db
-      .prepare(sql)
-      .bind(...bindings)
-      .run();
+    return this.measure(() => this.db.prepare(sql).bind(...bindings).run());
   }
 
   batch(statements: D1PreparedStatement[]): Promise<D1Result[]> {
     if (statements.length === 0) return Promise.resolve([]);
-    return this.db.batch(statements);
+    return this.measure(() => this.db.batch(statements));
   }
 
   /**
@@ -57,7 +61,7 @@ export class Store {
   ): Promise<D1Result[]> {
     const receipt = crypto.randomUUID();
     try {
-      const results = await this.db.batch([
+      const results = await this.batch([
         this.db
           .prepare(
             `INSERT INTO operation_guards (id, allowed) VALUES (?, CASE WHEN (${conditionSql}) THEN 1 ELSE 0 END)`,

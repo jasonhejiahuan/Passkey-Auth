@@ -1,3 +1,4 @@
+import { performanceResponse } from "./performance";
 import { Store, StoreConflict } from "./store";
 import type { Env, Context, SessionRow, UserRow } from "./types";
 import { auth, page } from "./auth";
@@ -113,6 +114,7 @@ async function fetchHandler(
   env: Env,
   executionCtx: ExecutionContext,
 ): Promise<Response> {
+  const started = performance.now();
   const url = new URL(request.url);
   if (url.pathname.startsWith("/static/")) return env.ASSETS.fetch(request);
   let c: Context | undefined;
@@ -152,7 +154,7 @@ async function fetchHandler(
       );
       connectOrigin = await telemetryConnectOrigin(c);
     }
-    return secure(response, c, connectOrigin);
+    return performanceResponse(secure(response, c, connectOrigin), c, started);
   } catch (error) {
     const status =
       error instanceof HTTPError
@@ -191,7 +193,7 @@ async function fetchHandler(
             },
             status,
           );
-    return secure(response, c);
+    return c ? performanceResponse(secure(response, c), c, started) : secure(response);
   }
 }
 export default {

@@ -274,11 +274,15 @@ try {
   await admin.goto(origin);
   await expect(admin.locator("#logo-button")).toBeVisible();
   await capture(admin, "desktop-home");
-  assert.equal(
-    (await admin.request.get(`${origin}/api/ui/register-client.js`)).status(),
-    403,
-    "Registration is closed by default",
-  );
+  const closedRegistration = await admin.request.get(`${origin}/api/ui/register-client.js`);
+  assert.equal(closedRegistration.status(), 200);
+  assert.match(await closedRegistration.text(), /registration_not_allowed/);
+  const deniedOptions = await admin.request.post(`${origin}/api/register/options`, {
+    headers: { Origin: origin },
+    data: { username: "Closed Registration" },
+  });
+  assert.equal(deniedOptions.status(), 403);
+  assert.equal((await deniedOptions.json()).code, "registration_not_allowed");
   await admin.setViewportSize({ width: 390, height: 844 });
   await capture(admin, "mobile-home");
   await admin.goto(`${origin}/${recoveryToken}`);
@@ -464,7 +468,8 @@ try {
     .toBe(false);
   let assertionOptions = 0;
   homeUser.on("request", (request) => {
-    if (new URL(request.url()).pathname === "/auth/passkey/options")
+    const url = new URL(request.url());
+    if (url.pathname === "/auth/passkey/options" || (url.pathname === "/auth/passkey/flow" && url.searchParams.get("options") === "1"))
       assertionOptions++;
   });
   await homeUser.locator("#logo-button").click({ clickCount: 5, delay: 40 });
@@ -506,7 +511,8 @@ try {
   const enrollmentStatuses = [];
   const reauthModes = [];
   learner.on("request", request => {
-    if (new URL(request.url()).pathname === "/auth/passkey/options")
+    const url = new URL(request.url());
+    if (url.pathname === "/auth/passkey/options" || (url.pathname === "/auth/passkey/flow" && url.searchParams.get("options") === "1"))
       reauthModes.push(request.postDataJSON()?.mode);
   });
   const optionsRoute = `${origin}/api/account/passkeys/options`;

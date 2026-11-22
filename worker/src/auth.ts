@@ -614,7 +614,7 @@ async function additionalPasskeyVerify(c: Context, data: any) {
   return json({ ok: true });
 }
 
-async function loginOptions(c: Context, data: any) {
+export async function authenticationOptions(c: Context, data: any) {
   checkFlow(c, data);
   const mode = data.mode || "login";
   if (!["login", "reauth", "code", "challenge"].includes(mode))
@@ -693,29 +693,37 @@ async function loginOptions(c: Context, data: any) {
       }),
       time + 300,
     ),
+    c.env.DB.prepare(
+      "UPDATE sessions SET data_json=json_set(data_json,'$.authentication_ceremony',?) WHERE token_hash=? AND expires_at>?",
+    ).bind(id, c.session.token_hash, time),
   ]);
   c.data.authentication_ceremony = id;
-  await saveData(c);
-  return json({ publicKey: options });
+  return options;
 }
-async function loginVerify(c: Context, data: any) {
+export async function verifyLogin(c: Context, data: any, oauthOnly = false) {
   checkFlow(c, data);
   const r = await ceremony(c, "authentication"),
     ctx = JSON.parse(r.context_json),
     response = data.credential || {};
-  const cred = await c.store.one<any>(
-    "SELECT * FROM credentials WHERE credential_id=?",
+  if (oauthOnly && (ctx.mode !== "code" || !ctx.oauthId || ctx.oauthId !== c.data.oauth_request_id))
+    throw new HTTPError(400, "OAuth 授权会话无效或已过期");
+  const u = await c.store.one<UserRow & {
+    credential_row_id: number;
+    credential_id: string;
+    credential_disabled_at: number | null;
+    public_key: string;
+    sign_count: number;
+    transports: string;
+  }>(
+    `SELECT u.*, k.id AS credential_row_id, k.credential_id,
+            k.disabled_at AS credential_disabled_at, k.public_key, k.sign_count, k.transports
+       FROM credentials k JOIN users u ON u.id=k.user_id WHERE k.credential_id=?`,
     response.id || response.rawId || "",
   );
-  if (!cred) throw new HTTPError(404, "没有找到对应的 Passkey");
-  if (cred.disabled_at !== null)
+  if (!u) throw new HTTPError(404, "没有找到对应的 Passkey");
+  if (u.credential_disabled_at !== null)
     throw new HTTPError(403, "这个 Passkey 已停用");
-  const u = await c.store.one<UserRow>(
-    "SELECT * FROM users WHERE id=?",
-    cred.user_id,
-  );
   if (
-    !u ||
     u.disabled_at !== null ||
     !u.login ||
     (r.user_id && r.user_id !== u.id) ||
@@ -732,10 +740,10 @@ async function loginVerify(c: Context, data: any) {
       expectedRPID: c.env.PASSKEY_RP_ID,
       requireUserVerification: ctx.requireUV,
       credential: {
-        id: cred.credential_id,
-        publicKey: unb64(cred.public_key),
-        counter: cred.sign_count,
-        transports: JSON.parse(cred.transports),
+        id: u.credential_id,
+        publicKey: unb64(u.public_key),
+        counter: u.sign_count,
+        transports: JSON.parse(u.transports),
       },
     });
   } catch {
@@ -749,7 +757,7 @@ async function loginVerify(c: Context, data: any) {
         "passkey",
         "failure",
         null,
-        cred.credential_id.slice(0, 16),
+        u.credential_id.slice(0, 16),
       ),
     ]);
     throw new HTTPError(400, "Passkey 验证失败");
@@ -768,7 +776,7 @@ async function loginVerify(c: Context, data: any) {
       result.authenticationInfo.newCounter,
       result.authenticationInfo.credentialBackedUp ? 1 : 0,
       time,
-      cred.id,
+      u.credential_row_id,
     ),
     loginRecord(
       c,
@@ -776,7 +784,7 @@ async function loginVerify(c: Context, data: any) {
       "passkey",
       "success",
       null,
-      cred.credential_id.slice(0, 16),
+      u.credential_id.slice(0, 16),
     ),
   ];
   if (ctx.oauthId)
@@ -791,12 +799,12 @@ async function loginVerify(c: Context, data: any) {
     u,
     action,
     "EXISTS(SELECT 1 FROM ceremonies WHERE id=? AND session_hash=? AND consumed_at IS NULL AND expires_at>?) AND EXISTS(SELECT 1 FROM credentials WHERE id=? AND sign_count=? AND disabled_at IS NULL)",
-    [r.id, c.session.token_hash, time, cred.id, cred.sign_count],
+    [r.id, c.session.token_hash, time, u.credential_row_id, u.sign_count],
     stmts,
     ctx.mode === "reauth",
     result.authenticationInfo.userVerified,
   );
-  return json({ ok: true, mode: ctx.mode || "login", action_token: action });
+  return { ok: true, mode: ctx.mode || "login", action_token: action };
 }
 export async function auth(c: Context): Promise<Response | null> {
   const path = c.url.pathname,
@@ -870,7 +878,13 @@ export async function auth(c: Context): Promise<Response | null> {
   }
   if (method === "POST" && path === "/auth/passkey/flow") {
     sameOrigin(c);
-    return json({ ok: true, authFlowToken: await newFlow(c) });
+    const authFlowToken = await newFlow(c);
+    if (c.url.searchParams.get("options") === "1") {
+      const { username } = await body(c);
+      const publicKey = await authenticationOptions(c, { mode: "login", username, authFlowToken });
+      return json({ ok: true, authFlowToken, publicKey });
+    }
+    return json({ ok: true, authFlowToken });
   }
   if (method === "POST" && path === "/api/ui/intent") {
     sameOrigin(c);
@@ -927,8 +941,8 @@ export async function auth(c: Context): Promise<Response | null> {
     const d = await body(c);
     if (path === "/api/register/options") return registerOptions(c, d, null);
     if (path === "/api/register/verify") return registerVerify(c, d, null);
-    if (path === "/auth/passkey/options") return loginOptions(c, d);
-    return loginVerify(c, d);
+    if (path === "/auth/passkey/options") return json({ publicKey: await authenticationOptions(c, d) });
+    return json(await verifyLogin(c, d));
   }
   if (method === "POST" && path === "/api/logout") {
     sameOrigin(c);

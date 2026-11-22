@@ -30,3 +30,12 @@ Compare placement with identical code, database and test identity. Record the
 database primary location, Worker execution location, sample count, network path,
 cold/returning session state and failures. Preserve authorization checks and
 transactional single-use consumption when reducing database calls.
+
+The native homepage requests a flow token and options together with
+`POST /auth/passkey/flow?options=1`. The older two-request flow is still supported.
+For discoverable OAuth login, the authorize page includes the initial server
+challenge in its uncached HTML. A retry fetches a fresh challenge. The native
+OAuth page submits the assertion and OAuth request details to
+`POST /oauth/authorize/verify`. The Worker first verifies and rotates the session,
+then checks the OAuth request and issues the single-use code in its existing
+guarded transaction. A refused OAuth grant can leave a verified local session.

@@ -14,7 +14,7 @@ import {
   saveData,
   ensureSession,
 } from "./security";
-import { page, newFlow, registrationOpen, settings, loginRecord } from "./auth";
+import { verifyLogin, authenticationOptions, page, newFlow, registrationOpen, settings, loginRecord } from "./auth";
 
 // Evaluated inside every code/token/challenge transaction, including after permission changes.
 export const policySQL = `u.disabled_at IS NULL AND u.login=1 AND cl.enabled=1 AND (COALESCE((SELECT mode FROM user_platform_policies WHERE user_id=u.id),'allow_all')='allow_all' OR (COALESCE((SELECT mode FROM user_platform_policies WHERE user_id=u.id),'allow_all')='allow_only' AND EXISTS(SELECT 1 FROM user_platform_policy_entries WHERE user_id=u.id AND client_id=cl.client_id)) OR (COALESCE((SELECT mode FROM user_platform_policies WHERE user_id=u.id),'allow_all')='deny_only' AND NOT EXISTS(SELECT 1 FROM user_platform_policy_entries WHERE user_id=u.id AND client_id=cl.client_id)))`;
@@ -223,6 +223,10 @@ async function authorize(c: Context) {
     username: name,
     screen_hint: create ? "signup" : "",
     auth_flow_token: flow,
+    combined_verify: true,
+    initial_options: !name && !create
+      ? JSON.stringify(await authenticationOptions(c, { mode: "code", username: "", authFlowToken: flow }))
+      : "",
     error_redirect_uri:
       pkce || hint
         ? uri
@@ -280,10 +284,7 @@ async function complete(c: Context, d: any) {
       throw new HTTPError(403, "此账户无权登录该平台或授权已使用");
     throw e;
   }
-  return json({
-    ok: true,
-    redirectUrl: withParams(r.redirect_uri, { code, state: r.state }),
-  });
+  return { ok: true, redirectUrl: withParams(r.redirect_uri, { code, state: r.state }) };
 }
 async function serverClient(c: Context, d: any): Promise<ClientRow | null> {
   let id = typeof d.client_id === "string" ? d.client_id : "",
@@ -424,9 +425,16 @@ export async function oauth(c: Context): Promise<Response | null> {
     });
   }
   if (m === "GET" && p === "/oauth/authorize") return authorize(c);
+  if (m === "POST" && p === "/oauth/authorize/verify") {
+    sameOrigin(c);
+    const data = await body(c);
+    const verification = await verifyLogin(c, data, true);
+    const completion = await complete(c, data);
+    return json({ ...verification, ...completion });
+  }
   if (m === "POST" && p === "/oauth/authorize/complete") {
     sameOrigin(c);
-    return complete(c, await body(c));
+    return json(await complete(c, await body(c)));
   }
   if (m === "POST" && p === "/oauth/token") {
     const d = await body(c);

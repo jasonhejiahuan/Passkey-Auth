@@ -4,7 +4,7 @@ import type { Context } from "./types";
 const routes = new Set([
   "/", "/api/me", "/auth/passkey", "/auth/passkey/flow",
   "/auth/passkey/options", "/auth/passkey/verify", "/oauth/authorize",
-  "/oauth/authorize/complete", "/oauth/token", "/oauth/userinfo",
+  "/oauth/authorize/verify", "/oauth/authorize/complete", "/oauth/token", "/oauth/userinfo",
 ]);
 
 export function performanceResponse(response: Response, c: Context, started: number) {

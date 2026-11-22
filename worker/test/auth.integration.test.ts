@@ -384,6 +384,35 @@ beforeEach(async () => {
 });
 
 describe("native authentication routes with real WebAuthn signatures", () => {
+  it("rejects OAuth completion with a mismatched state in the combined verify request", async () => {
+    const { authenticator } = await signup();
+    const browser = new Browser();
+    const params = { response_type: "code", client_id: "ppq-test", redirect_uri: callback, state: "expected" };
+    const page = await browser.request("/oauth/authorize?" + new URLSearchParams(params));
+    expect(page.status).toBe(200);
+    const html = await page.text();
+    expect(html).toContain("data-initial-options=");
+    const authFlowToken = html.match(/data-auth-flow-token="([^"]+)"/)?.[1];
+    const { publicKey } = await browser.json("/auth/passkey/options", "POST", {
+      mode: "code", username: "", authFlowToken,
+    });
+    const response = await browser.request("/oauth/authorize/verify", "POST", {
+      ...params, state: "different", authFlowToken, credential: authenticator.assertion(publicKey),
+    });
+    expect(response.status).toBe(400);
+    expect((await sql("SELECT code_hash FROM oauth_codes")).results).toHaveLength(0);
+  });
+
+  it("uses the combined flow and challenge to verify a direct sign-in", async () => {
+    const { authenticator } = await signup();
+    const browser = new Browser();
+    const { authFlowToken, publicKey } = await browser.json("/auth/passkey/flow?options=1", "POST", { username: "" });
+    const assertion = { authFlowToken, credential: authenticator.assertion(publicKey) };
+    expect((await browser.request("/auth/passkey/verify", "POST", assertion)).status).toBe(200);
+    expect((await browser.json("/api/me")).authenticated).toBe(true);
+    expect((await browser.request("/auth/passkey/verify", "POST", assertion)).status).toBeGreaterThanOrEqual(400);
+  });
+
   it("returns registration_not_allowed with intact state and preserves existing sign-in", async () => {
     await signup();
     await sql("UPDATE app_settings SET setting_value='closed' WHERE setting_key='registration_mode'");

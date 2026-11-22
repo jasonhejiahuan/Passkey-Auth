@@ -119,12 +119,13 @@ export function cookie(c: Context, v: string) {
     `session=${v}; Path=/; HttpOnly; SameSite=Lax; Max-Age=43200${c.url.protocol === "https:" ? "; Secure" : ""}`,
   );
 }
-export async function ensureSession(c: Context) {
+export async function ensureSession(c: Context, writes: D1PreparedStatement[] = []) {
   if (!c.pendingSessionToken) return;
   const state = JSON.stringify(c.data),
     s = c.session;
-  await c.store.run(
+  const insert = c.env.DB.prepare(
     "INSERT INTO sessions(token_hash,csrf_token,user_id,user_version,reauthenticated_at,action_token_hash,data_json,created_at,expires_at) VALUES(?,?,?,?,?,?,?,?,?)",
+  ).bind(
     s.token_hash,
     s.csrf_token,
     s.user_id,
@@ -135,13 +136,14 @@ export async function ensureSession(c: Context) {
     s.created_at,
     s.expires_at,
   );
+  await c.store.batch([insert, ...writes]);
   cookie(c, c.pendingSessionToken);
   c.session.data_json = state;
   delete c.pendingSessionToken;
 }
-export async function saveData(c: Context) {
+export async function saveData(c: Context, writes: D1PreparedStatement[] = []) {
   if (c.pendingSessionToken) {
-    await ensureSession(c);
+    await ensureSession(c, writes);
     return;
   }
   const state = JSON.stringify(c.data);
@@ -153,12 +155,11 @@ export async function saveData(c: Context) {
   }
   // Only merge this request's changes. A concurrent management channel update
   // must not disappear when an auth page saves its unrelated flow token.
+  const updates: D1PreparedStatement[] = [];
   if (Object.keys(patch).length)
-    await c.store.run(
+    updates.push(c.env.DB.prepare(
       "UPDATE sessions SET data_json=json_patch(data_json,?) WHERE token_hash=? AND expires_at>?",
-      JSON.stringify(patch),
-      c.session.token_hash,
-      now(),
-    );
+    ).bind(JSON.stringify(patch), c.session.token_hash, now()));
+  await c.store.batch([...updates, ...writes]);
   c.session.data_json = state;
 }

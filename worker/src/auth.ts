@@ -614,7 +614,11 @@ async function additionalPasskeyVerify(c: Context, data: any) {
   return json({ ok: true });
 }
 
-export async function authenticationOptions(c: Context, data: any) {
+export async function authenticationOptions(
+  c: Context,
+  data: any,
+  initialRequest?: { id: string; insert: D1PreparedStatement },
+) {
   checkFlow(c, data);
   const mode = data.mode || "login";
   if (!["login", "reauth", "code", "challenge"].includes(mode))
@@ -624,7 +628,7 @@ export async function authenticationOptions(c: Context, data: any) {
   if (mode === "reauth" && !expected)
     throw new HTTPError(401, "登录会话已过期");
   if (mode === "code") {
-    oauth = await c.store.one<any>(
+    oauth = initialRequest ?? await c.store.one<any>(
       "SELECT * FROM oauth_requests WHERE id=? AND session_hash=? AND expires_at>? AND consumed_at IS NULL",
       c.data.oauth_request_id || "",
       c.session.token_hash,
@@ -673,7 +677,7 @@ export async function authenticationOptions(c: Context, data: any) {
   );
   const id = random(),
     time = now();
-  await c.store.batch([
+  const writes = [
     c.env.DB.prepare(
       "DELETE FROM ceremonies WHERE session_hash=? AND purpose=?",
     ).bind(c.session.token_hash, "authentication"),
@@ -693,40 +697,47 @@ export async function authenticationOptions(c: Context, data: any) {
       }),
       time + 300,
     ),
-    c.env.DB.prepare(
-      "UPDATE sessions SET data_json=json_set(data_json,'$.authentication_ceremony',?) WHERE token_hash=? AND expires_at>?",
-    ).bind(id, c.session.token_hash, time),
-  ]);
+  ];
   c.data.authentication_ceremony = id;
+  await saveData(c, initialRequest ? [initialRequest.insert, ...writes] : writes);
   return options;
 }
 export async function verifyLogin(c: Context, data: any, oauthOnly = false) {
   checkFlow(c, data);
-  const r = await ceremony(c, "authentication"),
-    ctx = JSON.parse(r.context_json),
-    response = data.credential || {};
-  if (oauthOnly && (ctx.mode !== "code" || !ctx.oauthId || ctx.oauthId !== c.data.oauth_request_id))
-    throw new HTTPError(400, "OAuth 授权会话无效或已过期");
+  const response = data.credential || {};
+  // Keep the ceremony row even if the selected credential is unknown.
   const u = await c.store.one<UserRow & {
-    credential_row_id: number;
+    ceremony_id: string;
+    ceremony_user: number | null;
+    challenge: string;
+    context_json: string;
+    credential_row_id: number | null;
     credential_id: string;
     credential_disabled_at: number | null;
     public_key: string;
     sign_count: number;
     transports: string;
   }>(
-    `SELECT u.*, k.id AS credential_row_id, k.credential_id,
-            k.disabled_at AS credential_disabled_at, k.public_key, k.sign_count, k.transports
-       FROM credentials k JOIN users u ON u.id=k.user_id WHERE k.credential_id=?`,
-    response.id || response.rawId || "",
+    `SELECT u.*, r.id AS ceremony_id, r.user_id AS ceremony_user, r.challenge, r.context_json,
+            k.id AS credential_row_id, k.credential_id, k.disabled_at AS credential_disabled_at,
+            k.public_key, k.sign_count, k.transports
+       FROM ceremonies r LEFT JOIN credentials k ON k.credential_id=?
+       LEFT JOIN users u ON u.id=k.user_id
+       WHERE r.id=? AND r.session_hash=? AND r.purpose='authentication'
+         AND r.consumed_at IS NULL AND r.expires_at>?`,
+    response.id || response.rawId || "", c.data.authentication_ceremony || "", c.session.token_hash, now(),
   );
-  if (!u) throw new HTTPError(404, "没有找到对应的 Passkey");
+  if (!u) throw new HTTPError(400, "验证会话已过期，请重新开始");
+  const ctx = JSON.parse(u.context_json);
+  if (oauthOnly && (ctx.mode !== "code" || !ctx.oauthId || ctx.oauthId !== c.data.oauth_request_id))
+    throw new HTTPError(400, "OAuth 授权会话无效或已过期");
+  if (u.credential_row_id === null) throw new HTTPError(404, "没有找到对应的 Passkey");
   if (u.credential_disabled_at !== null)
     throw new HTTPError(403, "这个 Passkey 已停用");
   if (
     u.disabled_at !== null ||
     !u.login ||
-    (r.user_id && r.user_id !== u.id) ||
+    (u.ceremony_user && u.ceremony_user !== u.id) ||
     (response.response?.userHandle &&
       response.response.userHandle !== u.user_handle)
   )
@@ -735,7 +746,7 @@ export async function verifyLogin(c: Context, data: any, oauthOnly = false) {
   try {
     result = await verifyAuthenticationResponse({
       response,
-      expectedChallenge: r.challenge,
+      expectedChallenge: u.challenge,
       expectedOrigin: c.env.PASSKEY_ORIGIN,
       expectedRPID: c.env.PASSKEY_RP_ID,
       requireUserVerification: ctx.requireUV,
@@ -750,7 +761,7 @@ export async function verifyLogin(c: Context, data: any, oauthOnly = false) {
     await c.store.batch([
       c.env.DB.prepare(
         "UPDATE ceremonies SET consumed_at=? WHERE id=? AND consumed_at IS NULL",
-      ).bind(now(), r.id),
+      ).bind(now(), u.ceremony_id),
       loginRecord(
         c,
         u,
@@ -768,7 +779,7 @@ export async function verifyLogin(c: Context, data: any, oauthOnly = false) {
   const stmts = [
     c.env.DB.prepare("UPDATE ceremonies SET consumed_at=? WHERE id=?").bind(
       time,
-      r.id,
+      u.ceremony_id,
     ),
     c.env.DB.prepare(
       "UPDATE credentials SET sign_count=?,backed_up=?,updated_at=? WHERE id=?",
@@ -799,7 +810,7 @@ export async function verifyLogin(c: Context, data: any, oauthOnly = false) {
     u,
     action,
     "EXISTS(SELECT 1 FROM ceremonies WHERE id=? AND session_hash=? AND consumed_at IS NULL AND expires_at>?) AND EXISTS(SELECT 1 FROM credentials WHERE id=? AND sign_count=? AND disabled_at IS NULL)",
-    [r.id, c.session.token_hash, time, u.credential_row_id, u.sign_count],
+    [u.ceremony_id, c.session.token_hash, time, u.credential_row_id, u.sign_count],
     stmts,
     ctx.mode === "reauth",
     result.authenticationInfo.userVerified,

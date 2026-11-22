@@ -312,8 +312,6 @@ beforeAll(async () => {
       if(path==='/__test/migration')return Response.json(await env.DB.batch((await request.text()).replace(/^--.*$/gm,'').split(';').map(s=>s.trim()).filter(Boolean).map(s=>env.DB.prepare(s))));
       const before=request.headers.get('x-test-before-batch-sql');
       if(before){const db=env.DB;let changed=false;env={...env,DB:{prepare:db.prepare.bind(db),async batch(statements){if(!changed){changed=true;await db.prepare(before).run();}return db.batch(statements);}}};}
-      const beforeRun=request.headers.get('x-test-before-run-sql');
-      if(beforeRun){const db=env.DB;let changed=false;const wrap=s=>new Proxy(s,{get(target,key){if(key==='bind')return(...bindings)=>wrap(target.bind(...bindings));if(key==='run')return async()=>{if(!changed){changed=true;await db.prepare(beforeRun).run();}return target.run();};const value=target[key];return typeof value==='function'?value.bind(target):value;}});env={...env,DB:{prepare:query=>query.startsWith('UPDATE sessions SET data_json=')?wrap(db.prepare(query)):db.prepare(query),batch:db.batch.bind(db)}};}
       const url=new URL(request.url);
       return app.fetch(new Request(env.PASSKEY_ORIGIN+url.pathname+url.search,request),env,ctx);
     }};`,
@@ -384,6 +382,26 @@ beforeEach(async () => {
 });
 
 describe("native authentication routes with real WebAuthn signatures", () => {
+  it("saves the embedded discoverable challenge with its session and one-use OAuth request", async () => {
+    const { authenticator } = await signup();
+    const browser = new Browser();
+    const params = { response_type: "code", client_id: "ppq-test", redirect_uri: callback, state: "embedded" };
+    const page = await browser.request("/oauth/authorize?" + new URLSearchParams(params));
+    const html = await page.text();
+    const options = JSON.parse(html.match(/data-initial-options="([^"]+)"/)![1].replaceAll("&quot;", '"'));
+    const authFlowToken = html.match(/data-auth-flow-token="([^"]+)"/)![1];
+    const result = await browser.json("/oauth/authorize/verify", "POST", {
+      ...params, authFlowToken, credential: authenticator.assertion(options),
+    });
+    expect(new URL(result.redirectUrl).searchParams.get("state")).toBe("embedded");
+    const code = new URL(result.redirectUrl).searchParams.get("code");
+    const token = await browser.json("/oauth/token", "POST", {
+      grant_type: "authorization_code", client_id: params.client_id, client_secret: "test-client-secret",
+      redirect_uri: callback, code,
+    });
+    expect(token.user.sub).toBe(authenticator.userHandle);
+  });
+
   it("rejects OAuth completion with a mismatched state in the combined verify request", async () => {
     const { authenticator } = await signup();
     const browser = new Browser();
@@ -1759,7 +1777,7 @@ describe("native authentication routes with real WebAuthn signatures", () => {
       "POST",
       {},
       {
-        "x-test-before-run-sql": `UPDATE sessions SET data_json=json_set(data_json,'$.management_channel_id','concurrent-channel') WHERE token_hash='${tokenHash}'`,
+        "x-test-before-batch-sql": `UPDATE sessions SET data_json=json_set(data_json,'$.management_channel_id','concurrent-channel') WHERE token_hash='${tokenHash}'`,
       },
     );
     expect(response.status).toBe(200);

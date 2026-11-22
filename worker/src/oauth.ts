@@ -64,7 +64,9 @@ async function exchange(
     return oauthError("invalid_grant", "redirect_uri 不匹配");
   const codeHash = await hash(String(d.code || ""));
   const code = await c.store.one<any>(
-    "SELECT * FROM oauth_codes WHERE code_hash=? AND client_id=? AND redirect_uri=? AND consumed_at IS NULL AND expires_at>?",
+    `SELECT u.*, oc.pkce_challenge, oc.user_version FROM oauth_codes oc
+       JOIN users u ON u.id=oc.user_id
+       WHERE oc.code_hash=? AND oc.client_id=? AND oc.redirect_uri=? AND oc.consumed_at IS NULL AND oc.expires_at>?`,
     codeHash,
     cl.client_id,
     d.redirect_uri,
@@ -81,15 +83,6 @@ async function exchange(
       (await hash(d.code_verifier)) !== code.pkce_challenge)
   )
     return oauthError("invalid_grant", "PKCE 验证失败");
-  const u = await c.store.one<UserRow>(
-    "SELECT * FROM users WHERE id=?",
-    code.user_id,
-  );
-  if (!u)
-    return oauthError(
-      "invalid_grant",
-      "authorization code 对应用户不存在或无权访问",
-    );
   const token = random(),
     time = now(),
     demo = demoURI(d.redirect_uri) ? 1 : 0;
@@ -114,7 +107,7 @@ async function exchange(
           "INSERT INTO access_tokens(token_hash,user_id,user_version,client_id,demo_required,created_at,expires_at) VALUES(?,?,?,?,?,?,?)",
         ).bind(
           await hash(token),
-          u.id,
+          code.id,
           code.user_version,
           cl.client_id,
           demo,
@@ -137,7 +130,7 @@ async function exchange(
     token_type: "Bearer",
     expires_in: 3600,
     authenticated: true,
-    user: payload(u),
+    user: payload(code),
   });
 }
 async function authorize(c: Context) {
@@ -190,9 +183,9 @@ async function authorize(c: Context) {
     return err("registration_not_allowed", "注册功能未启用");
   const requestId = random(),
     time = now();
-  await ensureSession(c);
-  await c.store.run(
+  const insert = c.env.DB.prepare(
     "INSERT INTO oauth_requests(id,session_hash,client_id,redirect_uri,state,pkce_challenge,username,screen_hint,expires_at) VALUES(?,?,?,?,?,?,?,?,?)",
+  ).bind(
     requestId,
     c.session.token_hash,
     id,
@@ -205,8 +198,18 @@ async function authorize(c: Context) {
   );
   c.data.oauth_request_id = requestId;
   if (create) c.data.registration_unlock_expires_at = time + 120;
-  const flow = await newFlow(c),
-    errorURI = new URL(uri);
+  const flow = random();
+  c.data.auth_flow_token = flow;
+  let initialOptions = "";
+  if (!name && !create) {
+    const options = await authenticationOptions(
+      c, { mode: "code", username: "", authFlowToken: flow }, { id: requestId, insert },
+    );
+    initialOptions = JSON.stringify(options);
+  } else {
+    await saveData(c, [insert]);
+  }
+  const errorURI = new URL(uri);
   if (!pkce && !hint && errorURI.pathname === "/api/auth/callback") {
     errorURI.pathname = "/api/auth/error";
     errorURI.search = "";
@@ -224,9 +227,7 @@ async function authorize(c: Context) {
     screen_hint: create ? "signup" : "",
     auth_flow_token: flow,
     combined_verify: true,
-    initial_options: !name && !create
-      ? JSON.stringify(await authenticationOptions(c, { mode: "code", username: "", authFlowToken: flow }))
-      : "",
+    initial_options: initialOptions,
     error_redirect_uri:
       pkce || hint
         ? uri
@@ -238,7 +239,9 @@ async function authorize(c: Context) {
 async function complete(c: Context, d: any) {
   const time = now(),
     r = await c.store.one<any>(
-      "SELECT * FROM oauth_requests WHERE id=? AND session_hash=? AND expires_at>? AND consumed_at IS NULL",
+      `SELECT r.*, cl.redirect_uris FROM oauth_requests r
+         LEFT JOIN oauth_clients cl ON cl.client_id=r.client_id AND cl.enabled=1
+         WHERE r.id=? AND r.session_hash=? AND r.expires_at>? AND r.consumed_at IS NULL`,
       c.data.oauth_request_id || "",
       c.session.token_hash,
       time,
@@ -251,15 +254,14 @@ async function complete(c: Context, d: any) {
     r.authenticated_user_version !== c.user.session_version
   )
     throw new HTTPError(401, "请先完成 Passkey 登录");
-  const cl = await client(c, r.client_id);
-  if (!allowedRedirect(cl, r.redirect_uri))
+  if (!r.redirect_uris || !JSON.parse(r.redirect_uris).includes(r.redirect_uri))
     throw new HTTPError(400, "OAuth client 或 redirect_uri 无效");
   const code = random(),
     demo = demoURI(r.redirect_uri) ? 1 : 0;
   try {
     await c.store.guardBatch(
       `EXISTS(SELECT 1 FROM oauth_requests r JOIN sessions s ON s.token_hash=r.session_hash JOIN users u ON u.id=s.user_id JOIN oauth_clients cl ON cl.client_id=r.client_id WHERE r.id=? AND r.session_hash=? AND r.consumed_at IS NULL AND r.expires_at>? AND s.expires_at>? AND s.user_version=u.session_version AND r.authenticated_user_id=u.id AND r.authenticated_user_version=u.session_version AND cl.redirect_uris=? AND (?=0 OR u.demo=1) AND ${policySQL})`,
-      [r.id, c.session.token_hash, time, time, cl!.redirect_uris, demo],
+      [r.id, c.session.token_hash, time, time, r.redirect_uris, demo],
       [
         c.env.DB.prepare(
           "UPDATE oauth_requests SET consumed_at=? WHERE id=?",
@@ -268,7 +270,7 @@ async function complete(c: Context, d: any) {
           "INSERT INTO oauth_codes(code_hash,client_id,redirect_uri,user_id,user_version,pkce_challenge,created_at,expires_at) VALUES(?,?,?,?,?,?,?,?)",
         ).bind(
           await hash(code),
-          cl!.client_id,
+          r.client_id,
           r.redirect_uri,
           c.user.id,
           c.user.session_version,
@@ -276,7 +278,7 @@ async function complete(c: Context, d: any) {
           time,
           time + 300,
         ),
-        loginRecord(c, c.user, "oauth", "success", cl!.client_id),
+        loginRecord(c, c.user, "oauth", "success", r.client_id),
       ],
     );
   } catch (e) {

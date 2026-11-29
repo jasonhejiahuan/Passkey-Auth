@@ -1,3 +1,4 @@
+import { defaultHints, hintsSQL, validHints } from "./display-hints";
 import {
   generateRegistrationOptions,
   verifyRegistrationResponse,
@@ -689,13 +690,13 @@ export async function authenticationOptions(
     ),
   ];
   c.data.authentication_ceremony = id;
+  const edgeHints = c.request.cf?.passkeyDisplayHints;
   const [results, hints] = await Promise.all([
     saveData(c, initialRequest ? [initialRequest.insert, ...writes] : writes),
-    c.store.displayRows<{ setting_value: string }>(
-      "SELECT setting_value FROM app_settings WHERE setting_key='passkey_hints'",
-    ),
+    validHints(edgeHints) ? edgeHints : c.store.displayRows<{ setting_value: string }>(hintsSQL)
+      .then(([row]) => row?.setting_value ? JSON.parse(row.setting_value) : defaultHints),
   ]);
-  options.hints = JSON.parse(hints[0]?.setting_value || '["client-device","security-key","hybrid"]');
+  options.hints = hints;
   const [ceremony] = results[results.length - 1].results as Pick<typeof options, "userVerification">[];
   options.userVerification = ceremony.userVerification;
   return options;

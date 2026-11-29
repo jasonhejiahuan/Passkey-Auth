@@ -44,6 +44,23 @@ class PublicPageTest(unittest.TestCase):
         self.assertIn(b"id=\"logo-button\"", response.data)
         self.assertIn(b"id=\"status\"", response.data)
 
+    def test_renders_only_the_browser_language_on_html_and_script_routes(self):
+        self.app.config["PASSKEY_HOME_AUTH_ENABLED"] = True
+        english = self.client.get("/", headers={"Accept-Language": "fr, en-GB;q=0.8, zh;q=0.5"})
+        chinese = self.client.get("/", headers={"Accept-Language": "zh-CN, en;q=0.5"})
+        self.assertEqual(english.headers["Content-Language"], "en")
+        self.assertIn("Accept-Language", english.vary)
+        self.assertIn(b'<html lang="en">', english.data)
+        self.assertIn(b'src="/static/en/main.js"', english.data)
+        self.assertNotIn(b'src="/static/main.js"', english.data)
+        self.assertEqual(chinese.headers["Content-Language"], "zh-CN")
+        self.assertIn(b'src="/static/main.js"', chinese.data)
+        script = self.client.get("/static/en/main.js")
+        self.assertIn(b"Passkey sign-in was canceled", script.data)
+        self.assertNotIn("Passkey 登录已取消".encode(), script.data)
+        missing = self.client.get("/static/en/styles.css")
+        self.assertEqual(missing.status_code, 404)
+
     def test_me_returns_signed_in_username_and_logout_clears_session(self):
         store = self.app.extensions["passkey_store"]
         user = store.create_user("af01", b"a" * 32)

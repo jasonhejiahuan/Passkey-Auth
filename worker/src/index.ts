@@ -1,3 +1,4 @@
+import { languageHeaders, selectLocale, text } from "./i18n";
 import { performanceResponse } from "./performance";
 import { Store, StoreConflict } from "./store";
 import type { Env, Context, SessionRow, UserRow } from "./types";
@@ -77,6 +78,7 @@ async function context(
 
   return {
     request,
+    locale: selectLocale(request.headers.get("Accept-Language")),
     url,
     env,
     executionCtx,
@@ -164,6 +166,7 @@ async function fetchHandler(
         : error instanceof StoreConflict
           ? 409
           : 500;
+    const locale = c?.locale ?? selectLocale(request.headers.get("Accept-Language"));
     const message =
       error instanceof HTTPError
         ? error.message
@@ -190,10 +193,11 @@ async function fetchHandler(
         : json(
             {
               ok: false,
-              error: message,
+              error: text(locale, message),
               ...(error instanceof HTTPError ? error.extra : {}),
             },
             status,
+            languageHeaders(locale),
           );
     return c ? performanceResponse(secure(response, c), c, started) : secure(response);
   }

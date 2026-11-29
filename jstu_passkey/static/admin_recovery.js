@@ -13,11 +13,11 @@ form.addEventListener("submit", registerAdministrator);
 async function registerAdministrator(event) {
   event.preventDefault();
   if (!window.isSecureContext || !window.PublicKeyCredential) {
-    setStatus("请使用 HTTPS 或 localhost，并使用支持 Passkey 的浏览器", "error");
+    setStatus(msg("请使用 HTTPS 或 localhost，并使用支持 Passkey 的浏览器"), "error");
     return;
   }
   submitButton.disabled = true;
-  setStatus("等待浏览器 Passkey 操作...", "muted");
+  setStatus(msg("等待浏览器 Passkey 操作..."), "muted");
   try {
     const { publicKey } = await postJson(`/${token}/options`, {
       username: usernameInput.value.trim(),
@@ -31,14 +31,14 @@ async function registerAdministrator(event) {
     if (result.action_token) {
       window.sessionStorage.setItem(ACTION_TOKEN_STORAGE_KEY, result.action_token);
     }
-    setStatus("管理员已创建", "success");
+    setStatus(msg("管理员已创建"), "success");
     window.location.replace(result.redirectUrl || "/management");
   } catch (error) {
     if (
       error instanceof DOMException &&
       ["AbortError", "NotAllowedError", "TimeoutError"].includes(error.name)
     ) {
-      setStatus("Passkey 注册已取消", "muted");
+      setStatus(msg("Passkey 注册已取消"), "muted");
     } else {
       setStatus(error.message || String(error), "error");
     }
@@ -55,7 +55,7 @@ async function postJson(url, body) {
   });
   const data = await response.json();
   if (!response.ok) {
-    throw new Error(data.error || "请求失败");
+    throw new Error(data.error || msg("请求失败"));
   }
   return data;
 }

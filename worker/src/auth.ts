@@ -5,6 +5,7 @@ import {
   generateAuthenticationOptions,
   verifyAuthenticationResponse,
 } from "@simplewebauthn/server";
+import { languageHeaders, text } from "./i18n";
 import type { Context, UserRow, SessionRow } from "./types";
 import {
   now,
@@ -38,10 +39,11 @@ export function page(
       account_passkeys_enabled: true,
       account_signed_in: !!c.user,
       ...vars,
-    }),
+    }, c.locale),
     {
       status,
       headers: {
+        ...languageHeaders(c.locale),
         "Content-Type": "text/html; charset=utf-8",
         "Cache-Control": "no-store",
       },
@@ -909,8 +911,8 @@ export async function auth(c: Context): Promise<Response | null> {
       ok: true,
       register: {
         usernameMaxLength: 64,
-        usernamePlaceholder: "用户名",
-        buttonText: "注册",
+        usernamePlaceholder: text(c.locale, "用户名"),
+        buttonText: text(c.locale, "注册"),
         clientPath: "/api/ui/register-client.js",
       },
     });
@@ -919,23 +921,25 @@ export async function auth(c: Context): Promise<Response | null> {
     // Denied module preserves the reason if the gate closes before lazy import.
     // No ceremony code or registration authority is exposed.
     if (!registrationOpen(await settings(c)))
-      return new Response("export async function createPasskey(){throw Object.assign(new Error('注册功能未启用'),{code:'registration_not_allowed'});}", {
-        headers: {"Content-Type": "application/javascript", "Cache-Control": "no-store"},
+      return new Response(`export async function createPasskey(){throw Object.assign(new Error(${JSON.stringify(text(c.locale, "注册功能未启用"))}),{code:'registration_not_allowed'});}`, {
+        headers: { ...languageHeaders(c.locale), "Content-Type": "application/javascript", "Cache-Control": "no-store" },
       });
     if (
       Number(c.data.registration_unlock_expires_at || 0) <= now()
     )
-      return new Response("throw new Error('注册入口未解锁或已过期');", {
+      return new Response(`throw new Error(${JSON.stringify(text(c.locale, "注册入口未解锁或已过期"))});`, {
         status: 403,
         headers: {
           "Content-Type": "application/javascript",
           "Cache-Control": "no-store",
+          ...languageHeaders(c.locale),
         },
       });
-    return new Response(registerClientJavaScript, {
+    return new Response(registerClientJavaScript[c.locale], {
       headers: {
         "Content-Type": "application/javascript",
         "Cache-Control": "no-store",
+        ...languageHeaders(c.locale),
       },
     });
   }

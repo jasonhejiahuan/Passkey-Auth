@@ -1,3 +1,4 @@
+import { languageHeaders, text } from "./i18n";
 import type { Context, UserRow, ClientRow } from "./types";
 import {
   body,
@@ -544,6 +545,7 @@ async function listUsers(c: Context): Promise<any[]> {
   }));
 }
 async function overview(c: Context) {
+  const t = (message: string) => text(c.locale, message);
   const [
     users,
     clients,
@@ -577,7 +579,7 @@ async function overview(c: Context) {
     telemetrySettings.backend === "builtin"
       ? telemetryCount
       : telemetrySettings.deliveryMode === "direct"
-        ? "直连"
+        ? t("直连")
         : telemetrySettings.delivery.queued;
   return json({
     ok: true,
@@ -589,11 +591,11 @@ async function overview(c: Context) {
     summary: {
       users: {
         value: users.length,
-        detail: `${users.filter((u) => u.disabledAt === null).length} 个启用账户`,
+        detail: t("{count} 个启用账户").replace("{count}", String(users.filter((u) => u.disabledAt === null).length)),
       },
       platforms: {
         value: enabled.length,
-        detail: `共 ${platforms.length} 个平台`,
+        detail: t("共 {count} 个平台").replace("{count}", String(platforms.length)),
       },
       loginSuccessRate24h: {
         value: recent.length
@@ -603,41 +605,41 @@ async function overview(c: Context) {
                 100,
             )
           : null,
-        detail: `${recent.length} 次登录尝试`,
+        detail: t("{count} 次登录尝试").replace("{count}", String(recent.length)),
       },
       telemetry24h: {
         value: telemetryValue,
         detail:
           telemetrySettings.backend === "builtin"
-            ? "24 小时内本地样本"
+            ? t("24 小时内本地样本")
             : telemetrySettings.deliveryMode === "direct"
-              ? "浏览器直接发送"
-              : "外部队列等待发送",
+              ? t("浏览器直接发送")
+              : t("外部队列等待发送"),
         backend: telemetrySettings.backend,
       },
     },
     charts: {
       loginResults: countItems(recent, "result", {
-        success: "成功",
-        failure: "失败",
+        success: t("成功"),
+        failure: t("失败"),
       }),
       platformStatus: [
-        { key: "enabled", label: "已启用", count: enabled.length },
+        { key: "enabled", label: t("已启用"), count: enabled.length },
         {
           key: "disabled",
-          label: "已停用",
+          label: t("已停用"),
           count: platforms.length - enabled.length,
         },
       ],
       passkeyCoverage: [
         {
           key: "with-passkey",
-          label: "已有 Passkey",
+          label: t("已有 Passkey"),
           count: users.filter((u) => u.credentialCount > 0).length,
         },
         {
           key: "without-passkey",
-          label: "尚无 Passkey",
+          label: t("尚无 Passkey"),
           count: users.filter((u) => !u.credentialCount).length,
         },
       ],
@@ -810,9 +812,10 @@ export async function management(c: Context): Promise<Response | null> {
         csrf_token: c.session.csrf_token,
         account_passkeys_enabled: true,
         account_signed_in: true,
-      }),
+      }, c.locale),
       {
         headers: {
+          ...languageHeaders(c.locale),
           "Content-Type": "text/html; charset=utf-8",
           "Cache-Control": "no-store",
         },

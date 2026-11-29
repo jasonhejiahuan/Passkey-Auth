@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="{{ locale }}">
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -11,9 +11,9 @@
       <section class="oauth-panel result-panel" aria-labelledby="title">
         <p class="eyebrow">Northwind Callback</p>
         {% if ok %}
-          <h1 id="title">已跳回第三方网页</h1>
+          <h1 id="title">{{ t("已跳回第三方网页") }}</h1>
           <p class="copy">
-            第三方网页已收到 authorization code，并完成 token 与 userinfo 请求。
+            {{ t("第三方网页已收到 authorization code，并完成 token 与 userinfo 请求。") }}
           </p>
           <dl class="meta">
             <div>
@@ -34,8 +34,8 @@
             </div>
           </dl>
         {% else %}
-          <h1 id="title">跳回失败</h1>
-          <output class="status error">{{ error }} {{ error_description }}</output>
+          <h1 id="title">{{ t("跳回失败") }}</h1>
+          <output class="status error">{{ error }} {{ t(error_description) }}</output>
         {% endif %}
 
         <section class="debug-section" aria-label="OAuth debug data">
@@ -47,7 +47,7 @@
           <pre>{{ userinfo_response | tojson(indent=2) }}</pre>
         </section>
 
-        <a class="secondary-link" href="{{ url_for('third_party_demo') }}">返回第三方网页</a>
+        <a class="secondary-link" href="{{ url_for('third_party_demo') }}">{{ t("返回第三方网页") }}</a>
       </section>
     </main>
   </body>

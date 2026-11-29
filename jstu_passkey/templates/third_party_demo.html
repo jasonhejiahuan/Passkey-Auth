@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="{{ locale }}">
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -10,10 +10,9 @@
     <main class="oauth-shell partner-shell">
       <section class="oauth-panel partner-panel" aria-labelledby="title">
         <p class="eyebrow">Northwind Portal</p>
-        <h1 id="title">团队工作台</h1>
+        <h1 id="title">{{ t("团队工作台") }}</h1>
         <p class="copy">
-          这是一个模拟第三方网页。点击登录后会跳转到 Passkey-Auth，完成 Passkey
-          授权后再跳回本站 callback。
+          {{ t("这是一个模拟第三方网页。点击登录后会跳转到 Passkey-Auth，完成 Passkey 授权后再跳回本站 callback。") }}
         </p>
         <dl class="meta">
           <div>
@@ -26,7 +25,7 @@
           </div>
         </dl>
         <a class="primary-link partner-action" href="{{ authorize_url }}">
-          使用 Passkey-Auth 登录
+          {{ t("使用 Passkey-Auth 登录") }}
         </a>
       </section>
     </main>

@@ -5,7 +5,7 @@
 
 {% block head_extra %}
   {% if home_auth_enabled %}
-    <script defer src="{{ url_for('static', filename='main.js') }}"></script>
+    <script defer src="{{ client_script('main.js') }}"></script>
   {% endif %}
 {% endblock %}
 
@@ -26,6 +26,6 @@
     role="status"
     aria-live="polite"
   >
-    {{ error_message | default(status_label) }}
+    {{ t(error_message | default(status_label)) }}
   </output>
 {% endblock %}

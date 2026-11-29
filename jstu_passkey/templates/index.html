@@ -4,10 +4,10 @@
 
 {% block head_extra %}
   {% if home_auth_enabled %}
-    <script defer src="{{ url_for('static', filename='main.js') }}"></script>
+    <script defer src="{{ client_script('main.js') }}"></script>
     {% if account_passkeys_enabled %}
       <link rel="stylesheet" href="{{ url_for('static', filename='account_passkeys.css') }}">
-      <script defer src="{{ url_for('static', filename='account_passkeys.js') }}"></script>
+      <script defer src="{{ client_script('account_passkeys.js') }}"></script>
     {% endif %}
   {% endif %}
 {% endblock %}

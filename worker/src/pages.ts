@@ -1,3 +1,4 @@
+import { defaultLocale, translate, type Locale } from "./i18n";
 import * as nunjucks from "nunjucks/browser/nunjucks-slim.js";
 import { templates, type TemplateName } from "./generated/templates.js";
 
@@ -101,6 +102,7 @@ function redactResult(value: unknown): unknown {
 export function renderPage(
   name: string,
   variables: Record<string, unknown> = {},
+  locale: Locale = defaultLocale,
 ): string {
   if (!Object.hasOwn(templates, name))
     throw new Error("Unknown page template.");
@@ -121,5 +123,11 @@ export function renderPage(
       };
     }
   }
-  return environment.render(name, context);
+  return environment.render(name, {
+    ...context,
+    locale,
+    t: (message: unknown) => translate(locale, message),
+    client_script: (filename: string) =>
+      locale === defaultLocale ? `/static/${filename}` : `/static/${locale}/${filename}`,
+  });
 }

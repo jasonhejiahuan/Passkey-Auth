@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="{{ locale }}">
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -10,10 +10,9 @@
     <main class="oauth-shell partner-shell">
       <section class="oauth-panel partner-panel" aria-labelledby="title">
         <p class="eyebrow">login.xxxxx demo</p>
-        <h1 id="title">通过 Auth WebUI 登录</h1>
+        <h1 id="title">{{ t("通过 Auth WebUI 登录") }}</h1>
         <p class="copy">
-          模拟原网站：输入用户名后，后端创建一次性 challenge，并跳转到
-          auth.xxxxx 风格的 Passkey 页面。
+          {{ t("模拟原网站：输入用户名后，后端创建一次性 challenge，并跳转到 auth.xxxxx 风格的 Passkey 页面。") }}
         </p>
 
         {% if error %}
@@ -33,7 +32,7 @@
             required
           >
           <button class="primary-link partner-action" type="submit">
-            登录
+            {{ t("登录") }}
           </button>
         </form>
 

@@ -1,15 +1,22 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { relative as relativePath } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   registerClientJavaScript,
   renderPage,
   type TemplateName,
 } from "../src/pages";
+import { selectLocale } from "../src/i18n";
 import originals from "./fixtures/original-pages.json";
 
 // Layout whitespace between tags is immaterial; authored text/pre contents remain.
-const normalize = (html: string) => html.trim().replace(/>\s+</g, "><");
+const normalize = (html: string) =>
+  html.trim().replace(/<pre[\s\S]*?<\/pre>|>\s+<|[^<>]*\n[^<>]*(?=<)/g, (part) => {
+    if (part.startsWith("<pre")) return part;
+    if (part.startsWith(">")) return "><";
+    return part.replace(/\s+/g, " ");
+  });
 
 describe("original Python page parity", () => {
   for (const fixture of originals) {
@@ -116,11 +123,13 @@ describe("page boundaries", () => {
     ).not.toContain('src="/static/telemetry.js"');
   });
 
-  it("copies every original static file without a content change", () => {
+  it("copies common static assets and builds one script per language", () => {
     const source = fileURLToPath(
       new URL("../../jstu_passkey/static/", import.meta.url),
     );
     const output = fileURLToPath(new URL("../public/static/", import.meta.url));
+    const localized = new Set(["main.js", "oauth_authorize.js", "account_passkeys.js", "admin_recovery.js", "management.js"]);
+    const marker = /\bmsg\(("(?:[^"\\]|\\.)*")\)/g;
     const files = readdirSync(source, {
       recursive: true,
       withFileTypes: true,
@@ -128,21 +137,67 @@ describe("page boundaries", () => {
     expect(files.length).toBeGreaterThan(10);
     for (const file of files) {
       const sourcePath = `${file.parentPath}/${file.name}`;
-      const relative = sourcePath.slice(source.length);
-      expect(readFileSync(`${output}${relative}`)).toEqual(
-        readFileSync(sourcePath),
-      );
+      const relative = relativePath(source, sourcePath);
+      const input = readFileSync(sourcePath);
+      if (localized.has(relative)) {
+        const first = readFileSync(`${output}${relative}`, "utf8");
+        const english = readFileSync(`${output}en/${relative}`, "utf8");
+        expect(first).toBe(input.toString("utf8").replace(marker, "$1"));
+        expect(english).not.toMatch(/\p{Script=Han}/u);
+        expect(english).not.toMatch(marker);
+      } else {
+        expect(readFileSync(`${output}${relative}`)).toEqual(input);
+      }
     }
   });
 
-  it("keeps the lazy registration JavaScript byte-for-byte", () => {
-    const pythonSource = readFileSync(
-      new URL("../../jstu_passkey/register_client.py", import.meta.url),
-      "utf8",
-    );
-    const original = pythonSource.match(
-      /^REGISTER_CLIENT_JS = r'''([\s\S]*?)'''\s*$/,
-    )?.[1];
-    expect(registerClientJavaScript).toBe(original);
+  it("serves each version of the gated registration script independently", () => {
+    const chinese = registerClientJavaScript["zh-CN"];
+    const english = registerClientJavaScript.en;
+    expect(chinese).toContain("请输入用户名");
+    expect(english).toContain("Enter your username");
+    expect(english).not.toMatch(/\p{Script=Han}/u);
+    for (const script of [chinese, english]) {
+      expect(script).toContain("navigator.credentials.create");
+      expect(script).not.toContain("msg(");
+    }
+  });
+});
+
+describe("request language", () => {
+  it.each([
+    [null, "zh-CN"],
+    ["zh-HK,en;q=0.5", "zh-CN"],
+    ["fr-CA, en-GB;q=0.8, zh;q=0.6", "en"],
+    ["en;q=0.2, zh;q=0.9", "zh-CN"],
+    ["en;q=0, zh;q=0.3", "zh-CN"],
+    ["en;q=invalid, zh;q=0.4", "zh-CN"],
+    ["ja, *;q=0.5", "zh-CN"],
+    ["en-US, zh-CN", "en"],
+  ] as const)("selects a single supported locale for %s", (header, expected) => {
+    expect(selectLocale(header)).toBe(expected);
+  });
+
+  it("renders only the selected strings and refers only to the selected scripts", () => {
+    const context = { home_auth_enabled: true, account_passkeys_enabled: true };
+    const chinese = renderPage("index.html", context, "zh-CN");
+    const english = renderPage("index.html", context, "en");
+    expect(chinese).toContain('lang="zh-CN"');
+    expect(chinese).toContain("/static/main.js");
+    expect(chinese).toContain("添加 Passkey");
+    expect(chinese).not.toContain("Add passkey");
+    expect(english).toContain('lang="en"');
+    expect(english).toContain("/static/en/main.js");
+    expect(english).toContain("Add passkey");
+    expect(english).not.toMatch(/\p{Script=Han}/u);
+    expect(english).not.toMatch(/<script(?![^>]*\bsrc=)[^>]*>/);
+  });
+
+  it("keeps authorization text escaped in the localized signup page", () => {
+    const html = renderPage("oauth_authorize.html", {
+      ok: true, mode: "code", screen_hint: "signup", username: "<example&>",
+    }, "en");
+    expect(html).toContain("Create a passkey for &lt;example&amp;&gt;");
+    expect(html).not.toContain("<example&>");
   });
 });

@@ -43,14 +43,14 @@ function ensureRegisterPanel(config) {
 
   const label = document.createElement("label");
   label.htmlFor = "username";
-  label.textContent = "用户名";
+  label.textContent = msg("用户名");
 
   usernameInput = document.createElement("input");
   usernameInput.id = "username";
   usernameInput.name = "username";
   usernameInput.autocomplete = "username webauthn";
   usernameInput.maxLength = config.usernameMaxLength || 64;
-  usernameInput.placeholder = config.usernamePlaceholder || "用户名";
+  usernameInput.placeholder = config.usernamePlaceholder || msg("用户名");
 
   const actions = document.createElement("div");
   actions.className = "actions";
@@ -58,7 +58,7 @@ function ensureRegisterPanel(config) {
   registerButton = document.createElement("button");
   registerButton.className = "primary";
   registerButton.type = "button";
-  registerButton.textContent = config.buttonText || "注册";
+  registerButton.textContent = config.buttonText || msg("注册");
   registerButton.addEventListener("click", registerPasskey);
 
   actions.append(registerButton);
@@ -98,12 +98,12 @@ async function runRegisterAction(action) {
   }
 
   registerButton.disabled = true;
-  setStatus("等待浏览器 Passkey 操作...", "muted", { autoHide: false });
+  setStatus(msg("等待浏览器 Passkey 操作..."), "muted", { autoHide: false });
   try {
     await action();
   } catch (error) {
     if (isPasskeyCancelError(error)) {
-      setStatus("Passkey 注册已取消", "muted");
+      setStatus(msg("Passkey 注册已取消"), "muted");
       return;
     }
     setStatus(error.message || String(error), "error");
@@ -115,7 +115,7 @@ async function runRegisterAction(action) {
 function getUsername() {
   const username = usernameInput.value.trim();
   if (!username) {
-    throw new Error("请输入用户名");
+    throw new Error(msg("请输入用户名"));
   }
   return username;
 }
@@ -128,7 +128,7 @@ async function postJson(url, body) {
   });
   const data = await readJsonResponse(response);
   if (!response.ok) {
-    throw Object.assign(new Error(data.error || "请求失败"), {code: data.code, status: response.status});
+    throw Object.assign(new Error(data.error || msg("请求失败")), {code: data.code, status: response.status});
   }
   return data;
 }
@@ -139,7 +139,7 @@ async function readJsonResponse(response) {
     return response.json();
   }
 
-  return {ok: false, code: "server_error", error: "认证服务暂时不可用"};
+  return {ok: false, code: "server_error", error: msg("认证服务暂时不可用")};
 }
 
 function decodeCreationOptions(options) {
@@ -215,9 +215,9 @@ function canUsePasskey() {
 
 function passkeyUnavailableMessage() {
   if (!window.isSecureContext) {
-    return "当前连接不是安全上下文，请使用 HTTPS 或 localhost 打开后再使用 Passkey";
+    return msg("当前连接不是安全上下文，请使用 HTTPS 或 localhost 打开后再使用 Passkey");
   }
-  return "当前浏览器不支持 WebAuthn / Passkey";
+  return msg("当前浏览器不支持 WebAuthn / Passkey");
 }
 
 function setStatus(message, kind, options = {}) {

@@ -4,7 +4,7 @@
 
 {% block head_extra %}
   {% if ok %}
-    <script defer src="{{ url_for('static', filename='oauth_authorize.js') }}"></script>
+    <script defer src="{{ client_script('oauth_authorize.js') }}"></script>
   {% endif %}
 {% endblock %}
 
@@ -13,7 +13,7 @@
 {% block logo %}
   {{ brand_logo(button_id="oauth-logo-button") }}
   {% if screen_hint | default('') == 'signup' %}
-    <p>为 {{ username }} 创建 Passkey</p>
+    <p>{{ t("为 {username} 创建 Passkey") | replace("{username}", username) }}</p>
   {% endif %}
 {% endblock %}
 
@@ -22,7 +22,7 @@
     <output id="oauth-status" class="status" role="status" aria-live="polite" hidden></output>
   {% else %}
     <output class="status" data-kind="error" role="status">
-      {{ error }} {{ error_description }}
+      {{ error }} {{ t(error_description) }}
     </output>
   {% endif %}
 {% endblock %}

@@ -1,7 +1,7 @@
 import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
 import {describe,it,expect} from 'vitest';
-const source=readFileSync(new URL('../../jstu_passkey/static/oauth_authorize.js',import.meta.url),'utf8');
+const source=readFileSync(new URL('../public/static/oauth_authorize.js',import.meta.url),'utf8');
 function classify(error:unknown){
  const status={hidden:true,textContent:'',className:'',dataset:{}};
  return runInNewContext(source+'\noauthErrorCode(input)',{input:error,DOMException,TypeError,URL,document:{querySelector:(selector:string)=>selector==='#oauth-status'?status:{addEventListener(){},dataset:{}}},window:{isSecureContext:false,clearTimeout(){},setTimeout(){return 0;}}});

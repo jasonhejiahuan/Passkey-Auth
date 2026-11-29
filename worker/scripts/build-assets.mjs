@@ -13,6 +13,31 @@ await rm(publicStatic, { recursive: true, force: true });
 await mkdir(publicStatic, { recursive: true });
 await cp(path.join(sourceRoot, "static"), publicStatic, { recursive: true });
 
+const english = JSON.parse(await readFile(path.join(sourceRoot, "locales/en.json"), "utf8"));
+const messages = /\bmsg\(("(?:[^"\\]|\\.)*")\)/g;
+// Only explicit msg("literal") calls are replaced. The browser receives one
+// language and can use the same script without a translation runtime.
+function localizeScript(source, locale) {
+  return source.replace(messages, (_call, quoted) => {
+    const message = JSON.parse(quoted);
+    if (locale === "zh-CN") return JSON.stringify(message);
+    if (!Object.hasOwn(english, message))
+      throw new Error(`Missing English client translation: ${message}`);
+    return JSON.stringify(english[message]);
+  });
+}
+
+const scripts = [
+  "main.js", "oauth_authorize.js", "account_passkeys.js", "admin_recovery.js",
+  "management.js",
+];
+await mkdir(path.join(publicStatic, "en"), { recursive: true });
+for (const script of scripts) {
+  const source = await readFile(path.join(sourceRoot, "static", script), "utf8");
+  await writeFile(path.join(publicStatic, script), localizeScript(source, "zh-CN"));
+  await writeFile(path.join(publicStatic, "en", script), localizeScript(source, "en"));
+}
+
 const templateRoot = path.join(sourceRoot, "templates");
 const names = (await readdir(templateRoot))
   .filter((name) => name.endsWith(".html"))
@@ -56,8 +81,12 @@ if (!registrationMatch)
 await writeFile(
   path.join(generatedRoot, "register-client.ts"),
   "// Generated from jstu_passkey/register_client.py. Do not edit.\n" +
-    `export const registerClientJavaScript = ${JSON.stringify("\n" + registrationMatch[1])};\n`,
+    `export const registerClientJavaScript = ${JSON.stringify(
+      Object.fromEntries(["zh-CN", "en"].map((locale) =>
+        [locale, localizeScript("\n" + registrationMatch[1], locale)],
+      )),
+    )};\n`,
 );
 console.log(
-  `Built ${names.length} original templates and copied original static assets.`,
+  `Built ${names.length} templates and localized browser scripts.`,
 );

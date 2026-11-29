@@ -55,6 +55,8 @@ Cloudflare 初始化见 [部署文档](cloudflare-native.md)。`PASSKEY_RP_ID`�
 }
 ```
 
+与本服务直接绑定的服务端客户端可以在成功兑换授权码时使用响应中的 `user.sub` 建立本地会话。此处的授权依据是带 PKCE、客户端认证与当前访问策略检查的单次授权码兑换。需要重新核验当前授权状态时，使用下方的 userinfo 接口。
+
 `GET /oauth/userinfo` 使用 `Authorization: Bearer <access_token>`，返回同样的 user 对象。令牌每次使用都会核对当前用户状态、会话版本、平台状态及平台权限；停用／撤权不会等到 Token 自然过期才生效。
 
 授权码有效期 300 秒，一次性消费；访问令牌有效期 3600 秒。错误 PKCE 不会提前烧掉合法授权码；两个并发合法兑换最多一个成功。`invalid_client` 返回 401，`invalid_grant`／`unsupported_grant_type` 返回 400，无效 userinfo Token 返回 401。错误 JSON 保留 `error`／`error_description` 语义。

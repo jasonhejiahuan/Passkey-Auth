@@ -1,5 +1,6 @@
 import type { Store } from "./store";
 export interface Env {
+  PERFORMANCE_TIMING?: string;
   DB: D1Database;
   ASSETS: Fetcher;
   PASSKEY_RP_ID: string;

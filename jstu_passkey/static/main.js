@@ -262,8 +262,10 @@ async function loginWithPasskey(options = {}) {
   sessionActionInProgress = true;
   try {
     await runPasskeyAction(async () => {
-      const { authFlowToken } = await postJson("/auth/passkey/flow", {});
-      const { publicKey } = await postJson("/auth/passkey/options", {
+      const username = options.username || "";
+      const flow = await postJson("/auth/passkey/flow?options=1", { username });
+      const { authFlowToken } = flow;
+      const { publicKey } = flow.publicKey ? flow : await postJson("/auth/passkey/options", {
         username: options.username || "",
         mode: "login",
         authFlowToken,

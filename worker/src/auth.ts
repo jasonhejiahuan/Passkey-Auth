@@ -1,3 +1,4 @@
+import { defaultHints, hintsSQL, validHints } from "./display-hints";
 import {
   generateRegistrationOptions,
   verifyRegistrationResponse,
@@ -614,7 +615,11 @@ async function additionalPasskeyVerify(c: Context, data: any) {
   return json({ ok: true });
 }
 
-async function loginOptions(c: Context, data: any) {
+export async function authenticationOptions(
+  c: Context,
+  data: any,
+  initialRequest?: { id: string; insert: D1PreparedStatement },
+) {
   checkFlow(c, data);
   const mode = data.mode || "login";
   if (!["login", "reauth", "code", "challenge"].includes(mode))
@@ -624,7 +629,7 @@ async function loginOptions(c: Context, data: any) {
   if (mode === "reauth" && !expected)
     throw new HTTPError(401, "登录会话已过期");
   if (mode === "code") {
-    oauth = await c.store.one<any>(
+    oauth = initialRequest ?? await c.store.one<any>(
       "SELECT * FROM oauth_requests WHERE id=? AND session_hash=? AND expires_at>? AND consumed_at IS NULL",
       c.data.oauth_request_id || "",
       c.session.token_hash,
@@ -650,15 +655,9 @@ async function loginOptions(c: Context, data: any) {
     : null;
   if (creds && !creds.length)
     throw new HTTPError(404, "这个用户还没有注册 Passkey");
-  const s = await settings(c),
-    uv =
-      mode === "reauth"
-        ? "required"
-        : s.passkey_user_verification || "preferred";
   const options = await generateAuthenticationOptions({
     rpID: c.env.PASSKEY_RP_ID,
     timeout: 60000,
-    userVerification: uv as any,
     ...(creds
       ? {
           allowCredentials: creds.map((r) => ({
@@ -668,57 +667,76 @@ async function loginOptions(c: Context, data: any) {
         }
       : {}),
   });
-  options.hints = JSON.parse(
-    s.passkey_hints || '["client-device","security-key","hybrid"]',
-  );
   const id = random(),
     time = now();
-  await c.store.batch([
+  const writes = [
     c.env.DB.prepare(
       "DELETE FROM ceremonies WHERE session_hash=? AND purpose=?",
     ).bind(c.session.token_hash, "authentication"),
-    c.env.DB.prepare(
-      "INSERT INTO ceremonies(id,session_hash,purpose,challenge,user_id,context_json,expires_at) VALUES(?,?,?,?,?,?,?)",
-    ).bind(
-      id,
-      c.session.token_hash,
-      "authentication",
-      options.challenge,
-      expected?.id || null,
-      JSON.stringify({
-        mode,
-        oauthId: oauth?.id || null,
-        requireUV: uv === "required",
-        challengeId: c.data.link_challenge_id || null,
-      }),
-      time + 300,
+    // Select UV on the primary inside the write. Persist the boolean used by
+    // existing verifiers and return the exact same policy to the browser.
+    c.env.DB.prepare(`
+      INSERT INTO ceremonies(id,session_hash,purpose,challenge,user_id,context_json,expires_at)
+      SELECT ?,?,'authentication',?,?,json_set(?, '$.userVerification', uv,
+             '$.requireUV', json(CASE WHEN uv='required' THEN 'true' ELSE 'false' END)),?
+      FROM (SELECT CASE WHEN ?='reauth' THEN 'required' ELSE COALESCE(
+        (SELECT NULLIF(setting_value,'') FROM app_settings WHERE setting_key='passkey_user_verification'),
+        'preferred') END AS uv)
+      RETURNING json_extract(context_json,'$.userVerification') AS userVerification
+    `).bind(
+      id, c.session.token_hash, options.challenge, expected?.id ?? null,
+      JSON.stringify({ mode, oauthId: oauth?.id ?? null, challengeId: c.data.link_challenge_id ?? null }),
+      time + 300, mode,
     ),
-  ]);
+  ];
   c.data.authentication_ceremony = id;
-  await saveData(c);
-  return json({ publicKey: options });
+  const edgeHints = c.request.cf?.passkeyDisplayHints;
+  const [results, hints] = await Promise.all([
+    saveData(c, initialRequest ? [initialRequest.insert, ...writes] : writes),
+    validHints(edgeHints) ? edgeHints : c.store.displayRows<{ setting_value: string }>(hintsSQL)
+      .then(([row]) => row?.setting_value ? JSON.parse(row.setting_value) : defaultHints),
+  ]);
+  options.hints = hints;
+  const [ceremony] = results[results.length - 1].results as Pick<typeof options, "userVerification">[];
+  options.userVerification = ceremony.userVerification;
+  return options;
 }
-async function loginVerify(c: Context, data: any) {
+export async function verifyLogin(c: Context, data: any, oauthOnly = false) {
   checkFlow(c, data);
-  const r = await ceremony(c, "authentication"),
-    ctx = JSON.parse(r.context_json),
-    response = data.credential || {};
-  const cred = await c.store.one<any>(
-    "SELECT * FROM credentials WHERE credential_id=?",
-    response.id || response.rawId || "",
+  const response = data.credential || {};
+  // Keep the ceremony row even if the selected credential is unknown.
+  const u = await c.store.one<UserRow & {
+    ceremony_id: string;
+    ceremony_user: number | null;
+    challenge: string;
+    context_json: string;
+    credential_row_id: number | null;
+    credential_id: string;
+    credential_disabled_at: number | null;
+    public_key: string;
+    sign_count: number;
+    transports: string;
+  }>(
+    `SELECT u.*, r.id AS ceremony_id, r.user_id AS ceremony_user, r.challenge, r.context_json,
+            k.id AS credential_row_id, k.credential_id, k.disabled_at AS credential_disabled_at,
+            k.public_key, k.sign_count, k.transports
+       FROM ceremonies r LEFT JOIN credentials k ON k.credential_id=?
+       LEFT JOIN users u ON u.id=k.user_id
+       WHERE r.id=? AND r.session_hash=? AND r.purpose='authentication'
+         AND r.consumed_at IS NULL AND r.expires_at>?`,
+    response.id || response.rawId || "", c.data.authentication_ceremony || "", c.session.token_hash, now(),
   );
-  if (!cred) throw new HTTPError(404, "没有找到对应的 Passkey");
-  if (cred.disabled_at !== null)
+  if (!u) throw new HTTPError(400, "验证会话已过期，请重新开始");
+  const ctx = JSON.parse(u.context_json);
+  if (oauthOnly && (ctx.mode !== "code" || !ctx.oauthId || ctx.oauthId !== c.data.oauth_request_id))
+    throw new HTTPError(400, "OAuth 授权会话无效或已过期");
+  if (u.credential_row_id === null) throw new HTTPError(404, "没有找到对应的 Passkey");
+  if (u.credential_disabled_at !== null)
     throw new HTTPError(403, "这个 Passkey 已停用");
-  const u = await c.store.one<UserRow>(
-    "SELECT * FROM users WHERE id=?",
-    cred.user_id,
-  );
   if (
-    !u ||
     u.disabled_at !== null ||
     !u.login ||
-    (r.user_id && r.user_id !== u.id) ||
+    (u.ceremony_user && u.ceremony_user !== u.id) ||
     (response.response?.userHandle &&
       response.response.userHandle !== u.user_handle)
   )
@@ -727,29 +745,29 @@ async function loginVerify(c: Context, data: any) {
   try {
     result = await verifyAuthenticationResponse({
       response,
-      expectedChallenge: r.challenge,
+      expectedChallenge: u.challenge,
       expectedOrigin: c.env.PASSKEY_ORIGIN,
       expectedRPID: c.env.PASSKEY_RP_ID,
       requireUserVerification: ctx.requireUV,
       credential: {
-        id: cred.credential_id,
-        publicKey: unb64(cred.public_key),
-        counter: cred.sign_count,
-        transports: JSON.parse(cred.transports),
+        id: u.credential_id,
+        publicKey: unb64(u.public_key),
+        counter: u.sign_count,
+        transports: JSON.parse(u.transports),
       },
     });
   } catch {
     await c.store.batch([
       c.env.DB.prepare(
         "UPDATE ceremonies SET consumed_at=? WHERE id=? AND consumed_at IS NULL",
-      ).bind(now(), r.id),
+      ).bind(now(), u.ceremony_id),
       loginRecord(
         c,
         u,
         "passkey",
         "failure",
         null,
-        cred.credential_id.slice(0, 16),
+        u.credential_id.slice(0, 16),
       ),
     ]);
     throw new HTTPError(400, "Passkey 验证失败");
@@ -760,7 +778,7 @@ async function loginVerify(c: Context, data: any) {
   const stmts = [
     c.env.DB.prepare("UPDATE ceremonies SET consumed_at=? WHERE id=?").bind(
       time,
-      r.id,
+      u.ceremony_id,
     ),
     c.env.DB.prepare(
       "UPDATE credentials SET sign_count=?,backed_up=?,updated_at=? WHERE id=?",
@@ -768,7 +786,7 @@ async function loginVerify(c: Context, data: any) {
       result.authenticationInfo.newCounter,
       result.authenticationInfo.credentialBackedUp ? 1 : 0,
       time,
-      cred.id,
+      u.credential_row_id,
     ),
     loginRecord(
       c,
@@ -776,7 +794,7 @@ async function loginVerify(c: Context, data: any) {
       "passkey",
       "success",
       null,
-      cred.credential_id.slice(0, 16),
+      u.credential_id.slice(0, 16),
     ),
   ];
   if (ctx.oauthId)
@@ -791,12 +809,12 @@ async function loginVerify(c: Context, data: any) {
     u,
     action,
     "EXISTS(SELECT 1 FROM ceremonies WHERE id=? AND session_hash=? AND consumed_at IS NULL AND expires_at>?) AND EXISTS(SELECT 1 FROM credentials WHERE id=? AND sign_count=? AND disabled_at IS NULL)",
-    [r.id, c.session.token_hash, time, cred.id, cred.sign_count],
+    [u.ceremony_id, c.session.token_hash, time, u.credential_row_id, u.sign_count],
     stmts,
     ctx.mode === "reauth",
     result.authenticationInfo.userVerified,
   );
-  return json({ ok: true, mode: ctx.mode || "login", action_token: action });
+  return { ok: true, mode: ctx.mode || "login", action_token: action };
 }
 export async function auth(c: Context): Promise<Response | null> {
   const path = c.url.pathname,
@@ -870,6 +888,13 @@ export async function auth(c: Context): Promise<Response | null> {
   }
   if (method === "POST" && path === "/auth/passkey/flow") {
     sameOrigin(c);
+    if (c.url.searchParams.get("options") === "1") {
+      const { username } = await body(c);
+      const authFlowToken = random();
+      c.data.auth_flow_token = authFlowToken;
+      const publicKey = await authenticationOptions(c, { mode: "login", username, authFlowToken });
+      return json({ ok: true, authFlowToken, publicKey });
+    }
     return json({ ok: true, authFlowToken: await newFlow(c) });
   }
   if (method === "POST" && path === "/api/ui/intent") {
@@ -927,8 +952,8 @@ export async function auth(c: Context): Promise<Response | null> {
     const d = await body(c);
     if (path === "/api/register/options") return registerOptions(c, d, null);
     if (path === "/api/register/verify") return registerVerify(c, d, null);
-    if (path === "/auth/passkey/options") return loginOptions(c, d);
-    return loginVerify(c, d);
+    if (path === "/auth/passkey/options") return json({ publicKey: await authenticationOptions(c, d) });
+    return json(await verifyLogin(c, d));
   }
   if (method === "POST" && path === "/api/logout") {
     sameOrigin(c);

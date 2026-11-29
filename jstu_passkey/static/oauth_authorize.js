@@ -30,7 +30,9 @@ async function authorizeWithPasskey() {
       const { createPasskey } = await import("/api/ui/register-client.js");
       await createPasskey(root.dataset.username, { oauth: true });
     } else {
-      const { publicKey } = await postJson("/auth/passkey/options", {
+      const initial = root.dataset.initialOptions;
+      delete root.dataset.initialOptions;
+      const { publicKey } = initial ? { publicKey: JSON.parse(initial) } : await postJson("/auth/passkey/options", {
         username: root.dataset.username || "",
         mode: root.dataset.oauthMode,
         authFlowToken: root.dataset.authFlowToken,
@@ -38,7 +40,9 @@ async function authorizeWithPasskey() {
       const assertion = await navigator.credentials.get({
         publicKey: decodeRequestOptions(publicKey),
       });
-      const verification = await postJson("/auth/passkey/verify", {
+      const combined = root.dataset.combinedVerify === "true";
+      const verification = await postJson(combined ? "/oauth/authorize/verify" : "/auth/passkey/verify", {
+        ...(combined && { client_id: root.dataset.clientId, redirect_uri: root.dataset.redirectUri, state: root.dataset.state }),
         credential: encodeAuthenticationCredential(assertion),
         authFlowToken: root.dataset.authFlowToken,
       });
@@ -47,6 +51,10 @@ async function authorizeWithPasskey() {
           ACTION_TOKEN_STORAGE_KEY,
           verification.action_token,
         );
+      }
+      if (combined) {
+        window.location.assign(verification.redirectUrl);
+        return;
       }
     }
     let result;

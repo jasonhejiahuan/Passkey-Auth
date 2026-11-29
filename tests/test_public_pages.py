@@ -81,8 +81,8 @@ class PublicPageTest(unittest.TestCase):
         body = response.get_data(as_text=True)
 
         self.assertEqual(response.status_code, 200)
-        self.assertIn('postJson("/auth/passkey/flow", {})', body)
-        self.assertIn('postJson("/auth/passkey/options"', body)
+        self.assertIn('postJson("/auth/passkey/flow?options=1", { username })', body)
+        self.assertIn('flow.publicKey ? flow : await postJson("/auth/passkey/options"', body)
         self.assertIn("navigator.credentials.get", body)
         self.assertIn("redirectToPasskeyPage();", body)
 

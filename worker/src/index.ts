@@ -1,3 +1,4 @@
+import { performanceResponse } from "./performance";
 import { Store, StoreConflict } from "./store";
 import type { Env, Context, SessionRow, UserRow } from "./types";
 import { auth, page } from "./auth";
@@ -41,20 +42,22 @@ async function context(
   const raw =
     request.headers.get("cookie")?.match(/(?:^|;\s*)session=([^;]+)/)?.[1] ||
     "";
-  let session = raw
-    ? await store.one<SessionRow>(
-        "SELECT * FROM sessions WHERE token_hash=? AND expires_at>?",
+  const stored = raw
+    ? await store.one<SessionRow & { user_json: string | null }>(
+        `SELECT s.*, CASE WHEN u.id IS NOT NULL THEN json_object(
+           'id',u.id,'username',u.username,'username_key',u.username_key,
+           'user_handle',u.user_handle,'session_version',u.session_version,
+           'disabled_at',u.disabled_at,'admin',u.admin,'login',u.login,
+           'demo',u.demo,'created_at',u.created_at) END AS user_json
+         FROM sessions s LEFT JOIN users u ON u.id=s.user_id
+           AND u.session_version=s.user_version AND u.disabled_at IS NULL AND u.login=1
+         WHERE s.token_hash=? AND s.expires_at>?`,
         await hash(raw),
         time,
       )
     : null;
-  let user = session?.user_id
-    ? await store.one<UserRow>(
-        "SELECT * FROM users WHERE id=? AND session_version=? AND disabled_at IS NULL AND login=1",
-        session.user_id,
-        session.user_version,
-      )
-    : null;
+  let session: SessionRow | null = stored;
+  const user: UserRow | null = stored?.user_json ? JSON.parse(stored.user_json) : null;
   const cookies: string[] = [];
   let pendingSessionToken: string | undefined;
   if (!session) {
@@ -113,6 +116,7 @@ async function fetchHandler(
   env: Env,
   executionCtx: ExecutionContext,
 ): Promise<Response> {
+  const started = performance.now();
   const url = new URL(request.url);
   if (url.pathname.startsWith("/static/")) return env.ASSETS.fetch(request);
   let c: Context | undefined;
@@ -152,7 +156,7 @@ async function fetchHandler(
       );
       connectOrigin = await telemetryConnectOrigin(c);
     }
-    return secure(response, c, connectOrigin);
+    return performanceResponse(secure(response, c, connectOrigin), c, started);
   } catch (error) {
     const status =
       error instanceof HTTPError
@@ -191,7 +195,7 @@ async function fetchHandler(
             },
             status,
           );
-    return secure(response, c);
+    return c ? performanceResponse(secure(response, c), c, started) : secure(response);
   }
 }
 export default {

@@ -654,15 +654,9 @@ export async function authenticationOptions(
     : null;
   if (creds && !creds.length)
     throw new HTTPError(404, "这个用户还没有注册 Passkey");
-  const s = await settings(c),
-    uv =
-      mode === "reauth"
-        ? "required"
-        : s.passkey_user_verification || "preferred";
   const options = await generateAuthenticationOptions({
     rpID: c.env.PASSKEY_RP_ID,
     timeout: 60000,
-    userVerification: uv as any,
     ...(creds
       ? {
           allowCredentials: creds.map((r) => ({
@@ -672,34 +666,38 @@ export async function authenticationOptions(
         }
       : {}),
   });
-  options.hints = JSON.parse(
-    s.passkey_hints || '["client-device","security-key","hybrid"]',
-  );
   const id = random(),
     time = now();
   const writes = [
     c.env.DB.prepare(
       "DELETE FROM ceremonies WHERE session_hash=? AND purpose=?",
     ).bind(c.session.token_hash, "authentication"),
-    c.env.DB.prepare(
-      "INSERT INTO ceremonies(id,session_hash,purpose,challenge,user_id,context_json,expires_at) VALUES(?,?,?,?,?,?,?)",
-    ).bind(
-      id,
-      c.session.token_hash,
-      "authentication",
-      options.challenge,
-      expected?.id || null,
-      JSON.stringify({
-        mode,
-        oauthId: oauth?.id || null,
-        requireUV: uv === "required",
-        challengeId: c.data.link_challenge_id || null,
-      }),
-      time + 300,
+    // Select UV on the primary inside the write. Persist the boolean used by
+    // existing verifiers and return the exact same policy to the browser.
+    c.env.DB.prepare(`
+      INSERT INTO ceremonies(id,session_hash,purpose,challenge,user_id,context_json,expires_at)
+      SELECT ?,?,'authentication',?,?,json_set(?, '$.userVerification', uv,
+             '$.requireUV', json(CASE WHEN uv='required' THEN 'true' ELSE 'false' END)),?
+      FROM (SELECT CASE WHEN ?='reauth' THEN 'required' ELSE COALESCE(
+        (SELECT NULLIF(setting_value,'') FROM app_settings WHERE setting_key='passkey_user_verification'),
+        'preferred') END AS uv)
+      RETURNING json_extract(context_json,'$.userVerification') AS userVerification
+    `).bind(
+      id, c.session.token_hash, options.challenge, expected?.id ?? null,
+      JSON.stringify({ mode, oauthId: oauth?.id ?? null, challengeId: c.data.link_challenge_id ?? null }),
+      time + 300, mode,
     ),
   ];
   c.data.authentication_ceremony = id;
-  await saveData(c, initialRequest ? [initialRequest.insert, ...writes] : writes);
+  const [results, hints] = await Promise.all([
+    saveData(c, initialRequest ? [initialRequest.insert, ...writes] : writes),
+    c.store.displayRows<{ setting_value: string }>(
+      "SELECT setting_value FROM app_settings WHERE setting_key='passkey_hints'",
+    ),
+  ]);
+  options.hints = JSON.parse(hints[0]?.setting_value || '["client-device","security-key","hybrid"]');
+  const [ceremony] = results[results.length - 1].results as Pick<typeof options, "userVerification">[];
+  options.userVerification = ceremony.userVerification;
   return options;
 }
 export async function verifyLogin(c: Context, data: any, oauthOnly = false) {
@@ -889,13 +887,14 @@ export async function auth(c: Context): Promise<Response | null> {
   }
   if (method === "POST" && path === "/auth/passkey/flow") {
     sameOrigin(c);
-    const authFlowToken = await newFlow(c);
     if (c.url.searchParams.get("options") === "1") {
       const { username } = await body(c);
+      const authFlowToken = random();
+      c.data.auth_flow_token = authFlowToken;
       const publicKey = await authenticationOptions(c, { mode: "login", username, authFlowToken });
       return json({ ok: true, authFlowToken, publicKey });
     }
-    return json({ ok: true, authFlowToken });
+    return json({ ok: true, authFlowToken: await newFlow(c) });
   }
   if (method === "POST" && path === "/api/ui/intent") {
     sameOrigin(c);

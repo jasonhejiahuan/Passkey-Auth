@@ -120,7 +120,7 @@ export function cookie(c: Context, v: string) {
   );
 }
 export async function ensureSession(c: Context, writes: D1PreparedStatement[] = []) {
-  if (!c.pendingSessionToken) return;
+  if (!c.pendingSessionToken) return [];
   const state = JSON.stringify(c.data),
     s = c.session;
   const insert = c.env.DB.prepare(
@@ -136,15 +136,15 @@ export async function ensureSession(c: Context, writes: D1PreparedStatement[] = 
     s.created_at,
     s.expires_at,
   );
-  await c.store.batch([insert, ...writes]);
+  const results = await c.store.batch([insert, ...writes]);
   cookie(c, c.pendingSessionToken);
   c.session.data_json = state;
   delete c.pendingSessionToken;
+  return results;
 }
 export async function saveData(c: Context, writes: D1PreparedStatement[] = []) {
   if (c.pendingSessionToken) {
-    await ensureSession(c, writes);
-    return;
+    return ensureSession(c, writes);
   }
   const state = JSON.stringify(c.data);
   const before = JSON.parse(c.session.data_json) as Record<string, unknown>,
@@ -160,6 +160,7 @@ export async function saveData(c: Context, writes: D1PreparedStatement[] = []) {
     updates.push(c.env.DB.prepare(
       "UPDATE sessions SET data_json=json_patch(data_json,?) WHERE token_hash=? AND expires_at>?",
     ).bind(JSON.stringify(patch), c.session.token_hash, now()));
-  await c.store.batch([...updates, ...writes]);
+  const results = await c.store.batch([...updates, ...writes]);
   c.session.data_json = state;
+  return results;
 }

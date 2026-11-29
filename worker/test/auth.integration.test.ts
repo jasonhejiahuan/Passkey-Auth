@@ -382,6 +382,24 @@ beforeEach(async () => {
 });
 
 describe("native authentication routes with real WebAuthn signatures", () => {
+  it("uses display hints while enforcing the primary verification policy saved with each challenge", async () => {
+    const { authenticator } = await signup();
+    await sql("INSERT INTO app_settings VALUES ('passkey_hints','[\"hybrid\"]',unixepoch())");
+    for (const policy of ["discouraged", "preferred", "required"]) {
+      await sql("INSERT OR REPLACE INTO app_settings VALUES ('passkey_user_verification',?,unixepoch())", [policy]);
+      const browser = new Browser();
+      const { options, flow } = await loginOptions(browser, "");
+      expect(options.hints).toEqual(["hybrid"]);
+      expect(options.userVerification).toBe(policy);
+      const row = await sql("SELECT context_json FROM ceremonies WHERE challenge=?", [options.challenge]);
+      expect(JSON.parse(row.results[0].context_json).requireUV).toBe(policy === "required");
+      const verified = await browser.request("/auth/passkey/verify", "POST", {
+        authFlowToken: flow, credential: authenticator.assertion(options, { userVerified: false }),
+      });
+      expect(verified.status).toBe(policy === "required" ? 400 : 200);
+    }
+  });
+
   it("saves the embedded discoverable challenge with its session and one-use OAuth request", async () => {
     const { authenticator } = await signup();
     const browser = new Browser();

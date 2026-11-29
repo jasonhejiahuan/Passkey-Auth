@@ -12,7 +12,18 @@ export class Store {
   databaseCalls = 0;
   databaseMilliseconds = 0;
 
+  private displaySession?: D1DatabaseSession;
+  replicaReads = 0;
+
   constructor(public db: D1Database) {}
+
+  // A request-scoped session for display data that tolerates replication lag.
+  async displayRows<T>(sql: string, ...bindings: unknown[]): Promise<T[]> {
+    const session = this.displaySession ??= this.db.withSession("first-unconstrained");
+    const result = await this.measure(() => session.prepare(sql).bind(...bindings).all<T>());
+    if (result.meta.served_by_primary === false) this.replicaReads++;
+    return result.results;
+  }
 
   private async measure<T>(operation: () => Promise<T>): Promise<T> {
     const started = performance.now();

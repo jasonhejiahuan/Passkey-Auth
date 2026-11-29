@@ -6,7 +6,8 @@ routes. Omit it or set it to false to disable these outputs. Browser telemetry
 and its policy switch remain independent.
 
 `Server-Timing` reports `app` elapsed time, `db` accumulated database-call time,
-and `db_calls` as a description containing the call count. The structured
+`db_calls` as the call count, and `db_replica_reads` as the number of queries
+that D1 confirms ran on a read replica. The structured
 `auth_performance` event contains the fixed route, HTTP status, total milliseconds,
 database milliseconds and database-call count. Configure Workers Logs to retain
 custom logs with invocation logging disabled and query-string redaction enabled.
@@ -39,3 +40,8 @@ OAuth page submits the assertion and OAuth request details to
 `POST /oauth/authorize/verify`. The Worker first verifies and rotates the session,
 then checks the OAuth request and issues the single-use code in its existing
 guarded transaction. A refused OAuth grant can leave a verified local session.
+
+The combined homepage request saves the flow and challenge in the same primary
+transaction. Login options fetch display hints from a replica-eligible session
+in parallel with that transaction. For a returning visitor, a single primary
+query loads the session and checks the current account permissions and version.

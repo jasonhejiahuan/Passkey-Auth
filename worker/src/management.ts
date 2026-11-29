@@ -555,10 +555,10 @@ async function overview(c: Context) {
   ] = await Promise.all([
     listUsers(c),
     c.store.all<ClientRow>("SELECT * FROM oauth_clients ORDER BY id"),
-    c.store.all<any>(
+    c.store.displayRows<any>(
       "SELECT *,username AS username_snapshot FROM login_history ORDER BY created_at DESC,id DESC LIMIT 500",
     ),
-    c.store.all<any>(
+    c.store.displayRows<any>(
       "SELECT * FROM audit_logs ORDER BY created_at DESC,id DESC LIMIT 500",
     ),
     c.store.all<{ setting_key: string; setting_value: string }>(

@@ -15,10 +15,11 @@ describe("performance diagnostics", () => {
   it("keeps tokens and query strings out of diagnostics and preserves response headers", () => {
     const log = vi.spyOn(console, "log").mockImplementation(() => {});
     try {
-      const c = { env: { PERFORMANCE_TIMING: "true" }, url: new URL("https://auth.test/oauth/authorize?state=SECRET"), store: { databaseMilliseconds: 10, databaseCalls: 2 } } as Context;
+      const c = { env: { PERFORMANCE_TIMING: "true" }, url: new URL("https://auth.test/oauth/authorize?state=SECRET"), store: { databaseMilliseconds: 10, databaseCalls: 2, replicaReads: 1 } } as Context;
       const response = performanceResponse(new Response("ok", {headers: {"set-cookie":"session=SECRET; HttpOnly"}}), c, performance.now());
       expect(response.headers.get("set-cookie")).toContain("session=SECRET");
       expect(response.headers.get("server-timing")).toContain("db;dur=10.00");
+      expect(response.headers.get("server-timing")).toContain('db_replica_reads;desc="1"');
       expect(log.mock.calls).toHaveLength(1);
       expect(JSON.stringify(log.mock.calls)).not.toContain("SECRET");
       c.url = new URL("https://auth.test/admin/recovery/SECRET");

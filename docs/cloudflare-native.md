@@ -46,6 +46,10 @@ Prefer the connected Cloudflare MCP for account/resource discovery and scoped de
 
 The HTTP hostname must match `PASSKEY_ORIGIN`; a workers.dev alias is deliberately unavailable when the final custom domain is configured. Do not create a second RP accidentally during tests.
 
+## Global D1 reads
+
+Enable automatic read replication on the production D1 database and keep the Worker bound to that database when promoting a tested build. The Worker opens a request-scoped D1 session with `first-unconstrained` for the authenticator display hints and the Management overview’s login and audit history. These views can briefly lag. Session checks, callback allowlists, credential checks, telemetry policy, and writes use the primary. Challenge creation reads the user-verification requirement inside its primary write transaction. With performance timing enabled, `db_replica_reads` counts reads that D1 explicitly reports as served by a replica.
+
 ## Distributed security
 
 D1 is authoritative for sessions, challenges, reservations, OAuth requests/codes/access tokens, recovery grants, management channel counters/nonces and action tokens. No process memory or eventually consistent cache decides authorization. An opaque HttpOnly/SameSite=Lax browser cookie selects a server session. Login rotates the session; reauthentication preserves the signed Management channel binding. All identity tokens refer to a stable random `user_handle`, independent of username.

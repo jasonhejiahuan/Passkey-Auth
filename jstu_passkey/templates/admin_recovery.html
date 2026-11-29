@@ -1,32 +1,32 @@
 {% extends "brand_page.html" %}
 {% from "_brand.html" import brand_logo %}
-{% set page_title = "Passkey 管理员注册" %}
+{% set page_title = t("Passkey 管理员注册") %}
 
 {% block head_extra %}
   <script
     defer
-    src="{{ url_for('static', filename='admin_recovery.js') }}"
+    src="{{ client_script('admin_recovery.js') }}"
     data-recovery-token="{{ recovery_token }}"
   ></script>
 {% endblock %}
 
 {% block logo %}
-  {{ brand_logo(button_id="recovery-logo", button_label="Passkey 管理员注册") }}
+  {{ brand_logo(button_id="recovery-logo", button_label=t("Passkey 管理员注册")) }}
 {% endblock %}
 
 {% block status %}
   <form id="recovery-form" class="form">
-    <label for="recovery-username">管理员用户名</label>
+    <label for="recovery-username">{{ t("管理员用户名") }}</label>
     <input
       id="recovery-username"
       name="username"
       autocomplete="username webauthn"
       maxlength="64"
-      placeholder="管理员用户名"
+      placeholder="{{ t("管理员用户名") }}"
       required
     >
     <div class="actions">
-      <button class="primary" type="submit">注册管理员</button>
+      <button class="primary" type="submit">{{ t("注册管理员") }}</button>
     </div>
   </form>
   <output id="recovery-status" class="status" role="status" aria-live="polite" hidden></output>

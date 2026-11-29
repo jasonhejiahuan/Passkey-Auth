@@ -274,7 +274,7 @@ async function loginWithPasskey(options = {}) {
         publicKey: decodeRequestOptions(publicKey),
       });
       if (!assertion) {
-        throw new DOMException("Passkey 验证已取消", "AbortError");
+        throw new DOMException(msg("Passkey 验证已取消"), "AbortError");
       }
       const verification = await postJson("/auth/passkey/verify", {
         credential: encodeAuthenticationCredential(assertion),
@@ -308,7 +308,7 @@ async function refreshSession(options = {}) {
     const response = await fetch(apiPath("me"));
     const data = await readJsonResponse(response);
     if (!response.ok) {
-      throw new Error(data.error || "无法检查登录状态");
+      throw new Error(data.error || msg("无法检查登录状态"));
     }
     authenticatedUser = data.authenticated ? data.user : null;
     updateAccountPasskeysEntry();
@@ -361,7 +361,7 @@ function showAuthenticatedStatus() {
   ) {
     return;
   }
-  setStatus(`当前已登录 · ${authenticatedUser.username}`, "success", {
+  setStatus(msg("当前已登录 · {username}").replace("{username}", () => authenticatedUser.username), "success", {
     autoHide: false,
   });
 }
@@ -380,7 +380,7 @@ async function logout() {
     window.sessionStorage.removeItem("passkey-action-token");
     authenticatedUser = null;
     updateAccountPasskeysEntry();
-    setStatus("已退出登录", "success");
+    setStatus(msg("已退出登录"), "success");
   } catch (error) {
     setStatus(error.message || String(error), "error");
     window.setTimeout(showAuthenticatedStatus, STATUS_AUTO_HIDE_MS);
@@ -396,13 +396,13 @@ async function runPasskeyAction(action, options = {}) {
   }
 
   if (options.revealStatus !== false) {
-    setStatus("等待浏览器 Passkey 操作...", "muted", { autoHide: false });
+    setStatus(msg("等待浏览器 Passkey 操作..."), "muted", { autoHide: false });
   }
   try {
     await action();
   } catch (error) {
     if (isPasskeyCancelError(error)) {
-      setStatus("Passkey 登录已取消", "muted");
+      setStatus(msg("Passkey 登录已取消"), "muted");
       return;
     }
     setStatus(error.message || String(error), "error");
@@ -421,7 +421,7 @@ async function postJson(url, body) {
   });
   const data = await readJsonResponse(response);
   if (!response.ok) {
-    throw new Error(data.error || "请求失败");
+    throw new Error(data.error || msg("请求失败"));
   }
   return data;
 }
@@ -436,7 +436,8 @@ async function readJsonResponse(response) {
   const fallback = text ? text.slice(0, 160) : response.statusText;
   return {
     ok: false,
-    error: `服务器返回了非 JSON 响应：${response.status} ${fallback}`,
+    error: msg("服务器返回了非 JSON 响应：{status} {reason}")
+      .replace("{status}", String(response.status)).replace("{reason}", () => fallback),
   };
 }
 
@@ -510,9 +511,9 @@ function canUsePasskey() {
 
 function passkeyUnavailableMessage() {
   if (!window.isSecureContext) {
-    return "当前连接不是安全上下文，请使用 HTTPS 或 localhost 打开后再使用 Passkey";
+    return msg("当前连接不是安全上下文，请使用 HTTPS 或 localhost 打开后再使用 Passkey");
   }
-  return "当前浏览器不支持 WebAuthn / Passkey";
+  return msg("当前浏览器不支持 WebAuthn / Passkey");
 }
 
 function setStatus(message, kind, options = {}) {

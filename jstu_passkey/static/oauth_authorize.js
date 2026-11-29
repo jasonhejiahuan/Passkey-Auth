@@ -24,7 +24,7 @@ async function authorizeWithPasskey() {
 
   authorizationInFlight = true;
   logoButton.disabled = true;
-  setStatus("等待浏览器 Passkey 操作...", "muted", { autoHide: false });
+  setStatus(msg("等待浏览器 Passkey 操作..."), "muted", { autoHide: false });
   try {
     if (root.dataset.screenHint === "signup") {
       const { createPasskey } = await import("/api/ui/register-client.js");
@@ -83,7 +83,7 @@ async function authorizeWithPasskey() {
       target.searchParams.set(
         "error_description",
         isPasskeyCancelError(error)
-          ? "Passkey 验证已取消"
+          ? msg("Passkey 验证已取消")
           : error.message || String(error),
       );
       target.searchParams.set("state", root.dataset.state);
@@ -91,7 +91,7 @@ async function authorizeWithPasskey() {
       return;
     }
     if (isPasskeyCancelError(error)) {
-      setStatus("Passkey 验证已取消", "muted");
+      setStatus(msg("Passkey 验证已取消"), "muted");
     } else {
       setStatus(error.message || String(error), "error");
     }
@@ -108,7 +108,7 @@ async function postJson(url, body) {
   });
   const data = await readJsonResponse(response);
   if (!response.ok) {
-    throw Object.assign(new Error(data.error || "请求失败"), {code: data.code, status: response.status});
+    throw Object.assign(new Error(data.error || msg("请求失败")), {code: data.code, status: response.status});
   }
   return data;
 }
@@ -119,7 +119,7 @@ async function readJsonResponse(response) {
     return response.json();
   }
 
-  return {ok: false, code: "server_error", error: "认证服务暂时不可用"};
+  return {ok: false, code: "server_error", error: msg("认证服务暂时不可用")};
 }
 
 function decodeRequestOptions(options) {
@@ -199,9 +199,9 @@ function canUsePasskey() {
 
 function passkeyUnavailableMessage() {
   if (!window.isSecureContext) {
-    return "当前连接不是安全上下文，请使用 HTTPS 或 localhost 打开后再使用 Passkey";
+    return msg("当前连接不是安全上下文，请使用 HTTPS 或 localhost 打开后再使用 Passkey");
   }
-  return "当前浏览器不支持 WebAuthn / Passkey";
+  return msg("当前浏览器不支持 WebAuthn / Passkey");
 }
 
 function setStatus(message, kind, options = {}) {

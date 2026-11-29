@@ -61,6 +61,7 @@ jobs:
             --name Passkey-Auth \
             --paths . \
             --add-data "jstu_passkey/templates:jstu_passkey/templates" \
+            --add-data "jstu_passkey/locales:jstu_passkey/locales" \
             --add-data "jstu_passkey/static:jstu_passkey/static" \
             --collect-submodules webauthn \
             packaging/desktop_entry.py
@@ -74,6 +75,7 @@ jobs:
             --name Passkey-Auth \
             --paths . \
             --add-data "jstu_passkey/templates:jstu_passkey/templates" \
+            --add-data "jstu_passkey/locales:jstu_passkey/locales" \
             --add-data "jstu_passkey/static:jstu_passkey/static" \
             --collect-submodules webauthn \
             packaging/desktop_entry.py
@@ -88,6 +90,7 @@ jobs:
             --name Passkey-Auth \
             --paths . \
             --add-data "jstu_passkey/templates:jstu_passkey/templates" \
+            --add-data "jstu_passkey/locales:jstu_passkey/locales" \
             --add-data "jstu_passkey/static:jstu_passkey/static" \
             --collect-submodules webauthn \
             packaging/desktop_entry.py

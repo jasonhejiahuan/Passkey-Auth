@@ -70,7 +70,7 @@ async function loadOverview() {
     state = await requestJson("/api/management/overview");
     renderAll();
     if (telemetryLoaded) await loadTelemetry({ silent: true });
-    setStatus("数据已更新", "success", true);
+    setStatus(msg("数据已更新"), "success", true);
   } catch (error) {
     setStatus(error.message, "error");
   }
@@ -79,14 +79,14 @@ async function loadOverview() {
 async function logout() {
   const button = document.querySelector("#logout-button");
   button.disabled = true;
-  button.textContent = "正在退出…";
+  button.textContent = msg("正在退出…");
   try {
     await requestJson("/api/logout", { method: "POST" });
     window.sessionStorage.removeItem(ACTION_TOKEN_STORAGE_KEY);
     window.location.replace("/");
   } catch (error) {
     button.disabled = false;
-    button.textContent = "退出登录";
+    button.textContent = msg("退出登录");
     setStatus(error.message, "error");
   }
 }
@@ -140,22 +140,22 @@ function renderOverview() {
   const charts = state.charts || {};
   renderInteractiveChart("#overview-login-chart", charts.loginResults || [], {
     activeKey: overviewFilter?.chart === "login" ? overviewFilter.key : "",
-    emptyText: "24 小时内暂无登录尝试",
+    emptyText: msg("24 小时内暂无登录尝试"),
     onSelect: (item) => toggleOverviewFilter("login", item),
   });
   renderInteractiveChart("#overview-platform-chart", charts.platformStatus || [], {
     activeKey: overviewFilter?.chart === "platform" ? overviewFilter.key : "",
-    emptyText: "暂无平台",
+    emptyText: msg("暂无平台"),
     onSelect: (item) => toggleOverviewFilter("platform", item),
   });
   renderInteractiveChart("#overview-passkey-chart", charts.passkeyCoverage || [], {
     activeKey: overviewFilter?.chart === "passkey" ? overviewFilter.key : "",
-    emptyText: "暂无用户",
+    emptyText: msg("暂无用户"),
     onSelect: (item) => toggleOverviewFilter("passkey", item),
   });
   renderInteractiveChart("#overview-audit-chart", charts.auditActivity || [], {
     activeKey: overviewFilter?.chart === "audit" ? overviewFilter.key : "",
-    emptyText: "暂无审计活动",
+    emptyText: msg("暂无审计活动"),
     onSelect: (item) => toggleOverviewFilter("audit", item),
   });
   renderOverviewDetails();
@@ -165,17 +165,17 @@ function renderOverviewSummary() {
   const summary = state.summary || {};
   const loginRate = summary.loginSuccessRate24h?.value;
   const metrics = [
-    ["用户", summary.users?.value ?? 0, summary.users?.detail || "无账户"],
-    ["启用平台", summary.platforms?.value ?? 0, summary.platforms?.detail || "无平台"],
+    [msg("用户"), summary.users?.value ?? 0, summary.users?.detail || msg("无账户")],
+    [msg("启用平台"), summary.platforms?.value ?? 0, summary.platforms?.detail || msg("无平台")],
     [
-      "24 小时登录成功率",
+      msg("24 小时登录成功率"),
       loginRate === null || loginRate === undefined ? "—" : `${loginRate}%`,
-      summary.loginSuccessRate24h?.detail || "无登录尝试",
+      summary.loginSuccessRate24h?.detail || msg("无登录尝试"),
     ],
     [
-      "遥测状态",
+      msg("遥测状态"),
       summary.telemetry24h?.value ?? 0,
-      summary.telemetry24h?.detail || "未启用",
+      summary.telemetry24h?.detail || msg("未启用"),
     ],
   ];
   document.querySelector("#overview-summary").innerHTML = metrics.map(([label, value, detail]) => `
@@ -201,8 +201,8 @@ function renderOverviewDetails() {
   const status = document.querySelector("#overview-filter-status");
   clearButton.hidden = !overviewFilter;
   status.textContent = overviewFilter
-    ? `已筛选：${overviewFilter.label}`
-    : "全部摘要";
+    ? `${msg("已筛选：")}${overviewFilter.label}`
+    : msg("全部摘要");
   let entries = [];
   if (!overviewFilter) {
     entries = [
@@ -241,7 +241,7 @@ function renderOverviewDetailRow(item) {
     return `
       <article class="data-row overview-detail-row">
         <div class="row-primary">
-          <strong>${escapeHtml(entry.username_snapshot || "未知用户")}</strong>
+          <strong>${escapeHtml(entry.username_snapshot || msg("未知用户"))}</strong>
           <small>${formatTime(entry.created_at)}</small>
         </div>
         <span class="badge ${entry.result === "success" ? "is-on" : "is-off"}">${escapeHtml(entry.result)}</span>
@@ -257,7 +257,7 @@ function renderOverviewDetailRow(item) {
           <strong>${escapeHtml(entry.action)}</strong>
           <small>${formatTime(entry.created_at)}</small>
         </div>
-        <span>${escapeHtml(entry.actor_username || "已删除管理员")}</span>
+        <span>${escapeHtml(entry.actor_username || msg("已删除管理员"))}</span>
         <span>${escapeHtml(entry.target_type || "—")}</span>
         <span>${escapeHtml(entry.target_id || "—")}</span>
       </article>
@@ -270,9 +270,9 @@ function renderOverviewDetailRow(item) {
           <strong>${escapeHtml(entry.name)}</strong>
           <small>${escapeHtml(entry.clientId)}</small>
         </div>
-        <span class="badge ${entry.enabled ? "is-on" : "is-off"}">${entry.enabled ? "已启用" : "已停用"}</span>
-        <span>${entry.redirectUris.length} 回调</span>
-        <span>${entry.isDemo ? "内置示例" : "OAuth Client"}</span>
+        <span class="badge ${entry.enabled ? "is-on" : "is-off"}">${entry.enabled ? msg("已启用") : msg("已停用")}</span>
+        <span>${entry.redirectUris.length} ${msg("回调")}</span>
+        <span>${entry.isDemo ? msg("内置示例") : "OAuth Client"}</span>
       </article>
     `;
   }
@@ -283,7 +283,7 @@ function renderOverviewDetailRow(item) {
         <small>${escapeHtml(entry.sub)}</small>
       </div>
       <span>${entry.credentialCount} Passkey</span>
-      <span class="badge ${entry.disabledAt ? "is-off" : "is-on"}">${entry.disabledAt ? "已停用" : "可登录"}</span>
+      <span class="badge ${entry.disabledAt ? "is-off" : "is-on"}">${entry.disabledAt ? msg("已停用") : msg("可登录")}</span>
       <span>${formatTime(entry.lastLoginAt)}</span>
     </article>
   `;
@@ -304,7 +304,7 @@ function renderUsers() {
       <span class="badge ${user.permissions.admin ? "is-on" : ""}">admin ${user.permissions.admin ? "on" : "off"}</span>
       <span class="badge ${user.permissions.login ? "is-on" : "is-off"}">login ${user.permissions.login ? "on" : "off"}</span>
       <span>${user.credentialCount} Passkey</span>
-      <button data-edit-user="${user.id}">管理</button>
+      <button data-edit-user="${user.id}">${msg("管理")}</button>
     </article>
   `);
   document.querySelectorAll("[data-edit-user]").forEach((button) => {
@@ -320,10 +320,10 @@ function renderPlatforms() {
         <strong>${escapeHtml(platform.name)}</strong>
         <small>${escapeHtml(platform.clientId)}</small>
       </div>
-      <span class="badge ${platform.enabled ? "is-on" : "is-off"}">${platform.enabled ? "已启用" : "已停用"}</span>
-      <span>${platform.redirectUris.length} 回调</span>
-      <span>${platform.isDemo ? "内置示例" : "OAuth Client"}</span>
-      <button data-edit-platform="${escapeHtml(platform.clientId)}">管理</button>
+      <span class="badge ${platform.enabled ? "is-on" : "is-off"}">${platform.enabled ? msg("已启用") : msg("已停用")}</span>
+      <span>${platform.redirectUris.length} ${msg("回调")}</span>
+      <span>${platform.isDemo ? msg("内置示例") : "OAuth Client"}</span>
+      <button data-edit-platform="${escapeHtml(platform.clientId)}">${msg("管理")}</button>
     </article>
   `);
   document.querySelectorAll("[data-edit-platform]").forEach((button) => {
@@ -336,7 +336,7 @@ function renderLoginHistory() {
   renderList("#login-history-list", state.loginHistory, (entry, index) => `
     <article class="data-row">
       <div class="row-primary">
-        <strong>${escapeHtml(entry.username_snapshot || "未知用户")}</strong>
+        <strong>${escapeHtml(entry.username_snapshot || msg("未知用户"))}</strong>
         <small>${formatTime(entry.created_at)}</small>
       </div>
       <span class="badge ${entry.result === "success" ? "is-on" : "is-off"}">${escapeHtml(entry.result)}</span>
@@ -348,7 +348,7 @@ function renderLoginHistory() {
   document.querySelectorAll("[data-user-agent]").forEach((button) => {
     button.addEventListener("click", () => {
       const entry = state.loginHistory[Number(button.dataset.userAgent)];
-      openDetail("User-Agent", entry.user_agent || "未记录 User-Agent");
+      openDetail("User-Agent", entry.user_agent || msg("未记录 User-Agent"));
     });
   });
 }
@@ -361,16 +361,16 @@ function renderAuditLogs() {
         <strong>${escapeHtml(entry.action)}</strong>
         <small>${formatTime(entry.created_at)}</small>
       </div>
-      <span>${escapeHtml(entry.actor_username || "已删除管理员")}</span>
+      <span>${escapeHtml(entry.actor_username || msg("已删除管理员"))}</span>
       <span>${escapeHtml(entry.target_type || "—")}</span>
       <span>${escapeHtml(entry.target_id || "—")}</span>
-      <button type="button" data-audit-detail="${index}">详情</button>
+      <button type="button" data-audit-detail="${index}">${msg("详情")}</button>
     </article>
   `);
   document.querySelectorAll("[data-audit-detail]").forEach((button) => {
     button.addEventListener("click", () => {
       const entry = state.auditLogs[Number(button.dataset.auditDetail)];
-      openDetail("审计详情", entry.details || "{}");
+      openDetail(msg("审计详情"), entry.details || "{}");
     });
   });
 }
@@ -452,10 +452,10 @@ function openUser(userId) {
   const user = state.users.find((item) => item.id === userId);
   const ownAccount = user.id === state.currentUserId;
   const activeCredentialCount = user.credentials.filter((credential) => credential.disabledAt == null).length;
-  editorTitle.textContent = `管理 ${user.username}`;
+  editorTitle.textContent = `${msg("管理")} ${user.username}`;
   editorContent.innerHTML = `
     <section class="editor-section">
-      <label>用户名<input id="edit-username" value="${escapeHtml(user.username)}"></label>
+      <label>${msg("用户名")}<input id="edit-username" value="${escapeHtml(user.username)}"></label>
       <div class="permission-grid">
         ${permissionToggle("admin", user.permissions.admin)}
         ${permissionToggle("login", user.permissions.login)}
@@ -464,16 +464,16 @@ function openUser(userId) {
       <label class="toggle-row">
         <input id="edit-disabled" type="checkbox" ${user.disabledAt ? "checked" : ""}>
         <span class="toggle-control" aria-hidden="true"></span>
-        <span>停用账户</span>
+        <span>${msg("停用账户")}</span>
       </label>
     </section>
     <section class="editor-section">
-      <h3>平台策略</h3>
-      <label>模式
+      <h3>${msg("平台策略")}</h3>
+      <label>${msg("模式")}
         <select id="policy-mode">
-          <option value="allow_all">允许全部</option>
-          <option value="allow_only">仅白名单</option>
-          <option value="deny_only">黑名单排除</option>
+          <option value="allow_all">${msg("允许全部")}</option>
+          <option value="allow_only">${msg("仅白名单")}</option>
+          <option value="deny_only">${msg("黑名单排除")}</option>
         </select>
       </label>
       <div class="permission-grid">
@@ -491,24 +491,24 @@ function openUser(userId) {
       ${user.credentials.length ? user.credentials.map((credential) => `
         <div class="credential-card">
           <strong>Passkey #${credential.id}</strong>
-          <p>${escapeHtml(credential.deviceType || "Passkey")} · ${credential.disabledAt == null ? "已启用" : "已停用"}</p>
-          <p>创建时间：${formatTime(credential.createdAt)} · ${credential.backedUp ? "已备份" : "未备份"}</p>
+          <p>${escapeHtml(credential.deviceType || "Passkey")} · ${credential.disabledAt == null ? msg("已启用") : msg("已停用")}</p>
+          <p>${msg("创建时间：")}${formatTime(credential.createdAt)} · ${credential.backedUp ? msg("已备份") : msg("未备份")}</p>
           <div class="editor-actions">
             <button type="button" data-toggle-credential="${credential.id}"
               data-next-disabled="${credential.disabledAt == null}"
-              aria-label="${credential.disabledAt == null ? "停用" : "启用"} Passkey #${credential.id}"
-              ${ownAccount && credential.disabledAt == null && activeCredentialCount <= 1 ? "disabled" : ""}>${credential.disabledAt == null ? "停用" : "启用"}</button>
+              aria-label="${credential.disabledAt == null ? msg("停用") : msg("启用")} Passkey #${credential.id}"
+              ${ownAccount && credential.disabledAt == null && activeCredentialCount <= 1 ? "disabled" : ""}>${credential.disabledAt == null ? msg("停用") : msg("启用")}</button>
             <button type="button" class="danger-button" data-delete-credential="${credential.id}"
-              aria-label="删除 Passkey #${credential.id}"
-              ${ownAccount && credential.disabledAt == null && activeCredentialCount <= 1 ? "disabled" : ""}>删除</button>
+              aria-label="${msg("删除 Passkey #")}${credential.id}"
+              ${ownAccount && credential.disabledAt == null && activeCredentialCount <= 1 ? "disabled" : ""}>${msg("删除")}</button>
           </div>
         </div>
-      `).join("") : '<p class="muted">没有 Passkey</p>'}
+      `).join("") : `<p class="muted">${msg("没有 Passkey")}</p>`}
     </section>
     <div class="editor-actions">
-      <button type="button" class="primary-button" id="save-user">保存</button>
-      <button type="button" id="revoke-user">撤销全部会话</button>
-      <button type="button" class="danger-button" id="delete-user">删除用户</button>
+      <button type="button" class="primary-button" id="save-user">${msg("保存")}</button>
+      <button type="button" id="revoke-user">${msg("撤销全部会话")}</button>
+      <button type="button" class="danger-button" id="delete-user">${msg("删除用户")}</button>
     </div>
   `;
   document.querySelector("#policy-mode").value = user.platformPolicy.mode;
@@ -548,31 +548,31 @@ async function saveUser(user) {
 }
 
 async function revokeSessions(user) {
-  if (!confirm(`撤销 ${user.username} 的全部现有会话？`)) return;
+  if (!confirm(msg("撤销 {user} 的全部现有会话？").replace("{user}", () => user.username))) return;
   await mutate(`/api/management/users/${user.id}/revoke-sessions`, { method: "POST" });
 }
 
 async function deleteUser(user) {
-  if (!confirm(`永久删除用户 ${user.username}？登录历史会保留为已删除用户快照。`)) return;
+  if (!confirm(msg("永久删除用户 {user}？登录历史会保留为已删除用户快照。").replace("{user}", () => user.username))) return;
   await mutate(`/api/management/users/${user.id}`, { method: "DELETE" });
 }
 
 async function deleteCredential(user, credentialId) {
   const ownAccount = user.id === state.currentUserId;
-  if (!confirm(`删除 ${user.username} 的 Passkey #${credentialId}？${ownAccount ? "操作后需重新登录。" : ""}`)) return;
+  if (!confirm(msg("删除 {user} 的 Passkey #{id}？").replace("{id}", String(credentialId)).replace("{user}", () => user.username) + (ownAccount ? msg("操作后需重新登录。") : ""))) return;
   await mutate(`/api/management/users/${user.id}/credentials/${credentialId}`, { method: "DELETE" }, { reauthenticate: ownAccount });
 }
 
 async function toggleCredential(user, credentialId, disabled) {
   const ownAccount = user.id === state.currentUserId;
-  if (ownAccount && !confirm(`${disabled ? "停用" : "启用"} Passkey #${credentialId}？操作后需重新登录。`)) return;
+  if (ownAccount && !confirm(`${disabled ? msg("停用") : msg("启用")} Passkey #${credentialId}${msg("？操作后需重新登录。")}`)) return;
   await mutate(`/api/management/users/${user.id}/credentials/${credentialId}`, {
     method: "PATCH", body: { disabled },
   }, { reauthenticate: ownAccount });
 }
 
 function openNewPlatform() {
-  editorTitle.textContent = "新建平台";
+  editorTitle.textContent = msg("新建平台");
   editorContent.innerHTML = platformEditor();
   document.querySelector("#save-platform").addEventListener("click", async () => {
     const result = await requestJson("/api/management/platforms", {
@@ -583,7 +583,7 @@ function openNewPlatform() {
         redirectUris: document.querySelector("#platform-redirects").value,
       },
     });
-    alert(`请立即保存 Client Secret，仅显示一次：\n\n${result.clientSecret}`);
+    alert(`${msg("请立即保存 Client Secret，仅显示一次：")}\n\n${result.clientSecret}`);
     dialog.close();
     await loadOverview();
   });
@@ -592,7 +592,7 @@ function openNewPlatform() {
 
 function openPlatform(clientId) {
   const platform = state.platforms.find((item) => item.clientId === clientId);
-  editorTitle.textContent = `管理 ${platform.name}`;
+  editorTitle.textContent = `${msg("管理")} ${platform.name}`;
   editorContent.innerHTML = platformEditor(platform);
   document.querySelector("#save-platform").addEventListener("click", async () => {
     await mutate(`/api/management/platforms/${encodeURIComponent(clientId)}`, {
@@ -605,16 +605,16 @@ function openPlatform(clientId) {
     });
   });
   document.querySelector("#rotate-platform").addEventListener("click", async () => {
-    if (!confirm("轮换后旧 Client Secret 会立即失效。继续？")) return;
+    if (!confirm(msg("轮换后旧 Client Secret 会立即失效。继续？"))) return;
     const result = await requestJson(`/api/management/platforms/${encodeURIComponent(clientId)}/rotate-secret`, { method: "POST" });
-    alert(`请立即保存新的 Client Secret，仅显示一次：\n\n${result.clientSecret}`);
+    alert(`${msg("请立即保存新的 Client Secret，仅显示一次：")}\n\n${result.clientSecret}`);
     dialog.close();
     await loadOverview();
   });
   const deleteButton = document.querySelector("#delete-platform");
   if (deleteButton) {
     deleteButton.addEventListener("click", async () => {
-      if (!confirm(`删除平台 ${platform.name}？`)) return;
+      if (!confirm(`${msg("删除平台")} ${platform.name}？`)) return;
       await mutate(`/api/management/platforms/${encodeURIComponent(clientId)}`, { method: "DELETE" });
     });
   }
@@ -624,15 +624,15 @@ function openPlatform(clientId) {
 function platformEditor(platform = null) {
   return `
     <section class="editor-section">
-      <label>平台名称<input id="platform-name" value="${escapeHtml(platform?.name || "")}"></label>
+      <label>${msg("平台名称")}<input id="platform-name" value="${escapeHtml(platform?.name || "")}"></label>
       <label>Client ID<input id="platform-client-id" value="${escapeHtml(platform?.clientId || "")}" ${platform ? "disabled" : ""}></label>
-      <label>回调地址<textarea id="platform-redirects">${escapeHtml((platform?.redirectUris || []).join("\n"))}</textarea></label>
-      ${platform ? `<label class="toggle-row"><input id="platform-enabled" type="checkbox" ${platform.enabled ? "checked" : ""}><span class="toggle-control" aria-hidden="true"></span><span>启用平台</span></label>` : ""}
+      <label>${msg("回调地址")}<textarea id="platform-redirects">${escapeHtml((platform?.redirectUris || []).join("\n"))}</textarea></label>
+      ${platform ? `<label class="toggle-row"><input id="platform-enabled" type="checkbox" ${platform.enabled ? "checked" : ""}><span class="toggle-control" aria-hidden="true"></span><span>${msg("启用平台")}</span></label>` : ""}
     </section>
     <div class="editor-actions">
-      <button type="button" class="primary-button" id="save-platform">保存</button>
-      ${platform ? '<button type="button" id="rotate-platform">轮换 Secret</button>' : ""}
-      ${platform && !platform.isDemo ? '<button type="button" class="danger-button" id="delete-platform">删除平台</button>' : ""}
+      <button type="button" class="primary-button" id="save-platform">${msg("保存")}</button>
+      ${platform ? `<button type="button" id="rotate-platform">${msg("轮换 Secret")}</button>` : ""}
+      ${platform && !platform.isDemo ? `<button type="button" class="danger-button" id="delete-platform">${msg("删除平台")}</button>` : ""}
     </div>
   `;
 }
@@ -641,7 +641,7 @@ function saveRegistration() {
   const form = document.querySelector("#registration-settings");
   const dateValue = form.elements.enabledUntil.value;
   if (form.elements.mode.value === "temporary" && !dateValue) {
-    setStatus("请选择临时开放的结束时间", "error");
+    setStatus(msg("请选择临时开放的结束时间"), "error");
     form.elements.enabledUntil.focus();
     return;
   }
@@ -649,7 +649,7 @@ function saveRegistration() {
     ? Math.floor(new Date(dateValue).getTime() / 1000)
     : null;
   if (form.elements.mode.value === "temporary" && enabledUntil <= Math.floor(Date.now() / 1000)) {
-    setStatus("临时开放时间必须晚于当前时间", "error");
+    setStatus(msg("临时开放时间必须晚于当前时间"), "error");
     return;
   }
   queueSettingsSave("/api/management/settings/registration", {
@@ -677,7 +677,7 @@ function savePasskeySettings() {
   const form = document.querySelector("#passkey-settings");
   const algorithms = selectedAlgorithms();
   if (!algorithms.length) {
-    setStatus("请至少启用一种公钥签名算法", "error");
+    setStatus(msg("请至少启用一种公钥签名算法"), "error");
     renderPasskeySettings();
     return;
   }
@@ -700,18 +700,18 @@ function savePasskeySettings() {
 }
 
 const telemetryFeatureLabels = {
-  screen: "屏幕",
-  hardware: "硬件",
-  fonts: "字体",
-  battery: "电池",
-  network: "网络",
-  preferences: "显示偏好",
+  screen: msg("屏幕"),
+  hardware: msg("硬件"),
+  fonts: msg("字体"),
+  battery: msg("电池"),
+  network: msg("网络"),
+  preferences: msg("显示偏好"),
 };
 
 async function loadTelemetry(options = {}) {
   if (!options.silent) {
     document.querySelector("#telemetry-summary").innerHTML =
-      '<p class="empty compact-empty">正在读取遥测统计…</p>';
+      `<p class="empty compact-empty">${msg("正在读取遥测统计…")}</p>`;
   }
   try {
     telemetryState = await requestJson("/api/management/telemetry");
@@ -740,29 +740,29 @@ function renderTelemetry() {
   if (external) {
     const backendLabel = settings.backend === "jason"
       ? "jason-telemetry"
-      : "自定义第三方服务";
+      : msg("自定义第三方服务");
     const pathLabel = settings.deliveryMode === "direct"
-      ? "浏览器直接发送，Passkey-Auth 不接收或保存样本"
-      : "由 Passkey-Auth 的有界后台队列异步转发";
-    notice.textContent = `当前数据由 ${backendLabel} 保存；${pathLabel}。本地统计、CSV 和清理功能不会触发外部查询。`;
+      ? msg("浏览器直接发送，Passkey-Auth 不接收或保存样本")
+      : msg("由 Passkey-Auth 的有界后台队列异步转发");
+    notice.textContent = `${msg("当前数据由")} ${backendLabel} ${msg("保存；")}${pathLabel}${msg("。本地统计、CSV 和清理功能不会触发外部查询。")}`;
     telemetryFilter = null;
   }
   renderTelemetrySummary();
   if (external) {
     document.querySelector("#telemetry-clear-filter").hidden = true;
     document.querySelector("#telemetry-filter-status").textContent =
-      "外部接收端管理统计明细";
+      msg("外部接收端管理统计明细");
     ["#telemetry-os-chart", "#telemetry-browser-chart", "#telemetry-device-chart", "#telemetry-feature-chart"]
       .forEach((selector) => {
         document.querySelector(selector).innerHTML =
-          '<p class="muted chart-empty">统计由外部接收端管理</p>';
+          `<p class="muted chart-empty">${msg("统计由外部接收端管理")}</p>`;
       });
   } else {
     const charts = telemetryState.charts || telemetryState.statistics.distributions;
     document.querySelector("#telemetry-clear-filter").hidden = !telemetryFilter;
     document.querySelector("#telemetry-filter-status").textContent = telemetryFilter
-      ? `已筛选：${telemetryFilter.label}`
-      : "全部样本";
+      ? `${msg("已筛选：")}${telemetryFilter.label}`
+      : msg("全部样本");
     renderTelemetryChart("#telemetry-os-chart", charts.operatingSystems, "osFamily");
     renderTelemetryChart("#telemetry-browser-chart", charts.browsers, "browserFamily");
     renderTelemetryChart("#telemetry-device-chart", charts.devices, "deviceClass");
@@ -778,16 +778,16 @@ function renderTelemetrySummary() {
     const direct = telemetryState.settings.deliveryMode === "direct";
     const metrics = direct
       ? [
-        ["发送路径", "浏览器直连"],
-        ["服务端队列", "未启动"],
-        ["本地落盘", "关闭"],
-        ["密钥下发", "不会"],
+        [msg("发送路径"), msg("浏览器直连")],
+        [msg("服务端队列"), msg("未启动")],
+        [msg("本地落盘"), msg("关闭")],
+        [msg("密钥下发"), msg("不会")],
       ]
       : [
-        ["等待发送", delivery.queued.toLocaleString()],
-        ["已发送", delivery.sent.toLocaleString()],
-        ["失败", delivery.failed.toLocaleString()],
-        ["队列丢弃", delivery.dropped.toLocaleString()],
+        [msg("等待发送"), delivery.queued.toLocaleString()],
+        [msg("已发送"), delivery.sent.toLocaleString()],
+        [msg("失败"), delivery.failed.toLocaleString()],
+        [msg("队列丢弃"), delivery.dropped.toLocaleString()],
       ];
     document.querySelector("#telemetry-summary").innerHTML = metrics.map(([label, value]) => `
       <article class="metric-card">
@@ -799,10 +799,10 @@ function renderTelemetrySummary() {
   }
   const summary = telemetryState.statistics.summary;
   const metrics = [
-    ["总样本", summary.total.toLocaleString()],
-    ["24 小时", summary.last24h.toLocaleString()],
-    ["已识别用户", summary.identifiedUsers.toLocaleString()],
-    ["平均载荷", `${summary.averagePayloadBytes.toLocaleString()} B`],
+    [msg("总样本"), summary.total.toLocaleString()],
+    [msg("24 小时"), summary.last24h.toLocaleString()],
+    [msg("已识别用户"), summary.identifiedUsers.toLocaleString()],
+    [msg("平均载荷"), `${summary.averagePayloadBytes.toLocaleString()} B`],
   ];
   document.querySelector("#telemetry-summary").innerHTML = metrics.map(([label, value]) => `
     <article class="metric-card">
@@ -815,7 +815,7 @@ function renderTelemetrySummary() {
 function renderTelemetryChart(selector, items, field) {
   renderInteractiveChart(selector, items || [], {
     activeKey: telemetryFilter?.field === field ? telemetryFilter.key : "",
-    emptyText: "暂无数据",
+    emptyText: msg("暂无数据"),
     labelFor: (item) => telemetryFeatureLabels[item.label] || item.label,
     onSelect: (item) => {
       const label = telemetryFeatureLabels[item.label] || item.label;
@@ -832,7 +832,7 @@ function renderTelemetryChart(selector, items, field) {
 function renderTelemetryEvents() {
   if (telemetryState.settings.backend !== "builtin") {
     document.querySelector("#telemetry-recent-list").innerHTML =
-      '<p class="empty">外部模式不会在 Passkey-Auth 中保留样本。</p>';
+      `<p class="empty">${msg("外部模式不会在 Passkey-Auth 中保留样本。")}</p>`;
     return;
   }
   const entries = filteredTelemetryEvents();
@@ -842,24 +842,24 @@ function renderTelemetryEvents() {
       : null;
     const featureNames = entry.features
       .map((feature) => telemetryFeatureLabels[feature] || feature)
-      .join("、");
+      .join(msg("、"));
     return `
       <article class="data-row telemetry-event-row">
         <div class="row-primary">
-          <strong>${escapeHtml(user?.username || (entry.userId ? `已删除用户 #${entry.userId}` : "匿名访客"))}</strong>
+          <strong>${escapeHtml(user?.username || (entry.userId ? `${msg("已删除用户 #")}${entry.userId}` : msg("匿名访客")))}</strong>
           <small>${formatTime(entry.createdAt)} · ${escapeHtml(entry.path)}</small>
         </div>
         <span>${escapeHtml(entry.osFamily)} / ${escapeHtml(entry.browserFamily)}</span>
         <span>${escapeHtml(entry.deviceClass)}</span>
         <span>${escapeHtml(featureNames)}</span>
-        <button type="button" data-telemetry-detail="${index}">详情</button>
+        <button type="button" data-telemetry-detail="${index}">${msg("详情")}</button>
       </article>
     `;
   });
   document.querySelectorAll("[data-telemetry-detail]").forEach((button) => {
     button.addEventListener("click", () => {
       const entry = filteredTelemetryEvents()[Number(button.dataset.telemetryDetail)];
-      openDetail("遥测样本", JSON.stringify(entry, null, 2));
+      openDetail(msg("遥测样本"), JSON.stringify(entry, null, 2));
     });
   });
 }
@@ -884,13 +884,13 @@ function renderTelemetryUsers() {
       <article class="telemetry-policy-row" data-telemetry-user="${user.id}">
         <div class="row-primary">
           <strong>${escapeHtml(user.username)}</strong>
-          <small>${policy.mode === "off" ? "不下发任何遥测代码" : policy.mode === "custom" ? "仅下发自定义模块" : "继承默认策略"}</small>
+          <small>${policy.mode === "off" ? msg("不下发任何遥测代码") : policy.mode === "custom" ? msg("仅下发自定义模块") : msg("继承默认策略")}</small>
         </div>
-        <label>策略
+        <label>${msg("策略")}
           <select data-telemetry-user-mode="${user.id}">
-            <option value="inherit" ${policy.mode === "inherit" ? "selected" : ""}>继承默认</option>
-            <option value="off" ${policy.mode === "off" ? "selected" : ""}>关闭</option>
-            <option value="custom" ${policy.mode === "custom" ? "selected" : ""}>自定义</option>
+            <option value="inherit" ${policy.mode === "inherit" ? "selected" : ""}>${msg("继承默认")}</option>
+            <option value="off" ${policy.mode === "off" ? "selected" : ""}>${msg("关闭")}</option>
+            <option value="custom" ${policy.mode === "custom" ? "selected" : ""}>${msg("自定义")}</option>
           </select>
         </label>
         <div class="telemetry-user-features">
@@ -905,7 +905,7 @@ function renderTelemetryUsers() {
         </div>
       </article>
     `;
-  }).join("") || '<p class="empty">暂无用户</p>';
+  }).join("") || `<p class="empty">${msg("暂无用户")}</p>`;
 
   document.querySelectorAll("[data-telemetry-user-mode]").forEach((select) => {
     select.addEventListener("change", () => {
@@ -935,16 +935,16 @@ function renderTelemetryBackend() {
   form.elements.jasonBaseUrl.value = settings.jason.baseUrl || "";
   form.elements.jasonApiKey.value = "";
   form.elements.jasonApiKey.placeholder = settings.jason.apiKeyConfigured
-    ? "已配置；留空表示保持当前密钥"
-    : "输入 jason-telemetry API Key";
+    ? msg("已配置；留空表示保持当前密钥")
+    : msg("输入 jason-telemetry API Key");
   form.elements.clearJasonApiKey.checked = false;
   form.elements.customUrl.value = settings.custom.url || "";
   form.elements.customAuthMode.value = settings.custom.authMode;
   form.elements.customAuthHeader.value = settings.custom.authHeader || "X-Api-Key";
   form.elements.customSecret.value = "";
   form.elements.customSecret.placeholder = settings.custom.secretConfigured
-    ? "已配置；留空表示保持当前密钥"
-    : "输入认证密钥";
+    ? msg("已配置；留空表示保持当前密钥")
+    : msg("输入认证密钥");
   form.elements.clearCustomSecret.checked = false;
   form.elements.customHeaders.value = JSON.stringify(settings.custom.headers || {}, null, 2);
   form.elements.customDirectContentType.value = settings.custom.directContentType;
@@ -976,11 +976,11 @@ function renderTelemetryBackendFields() {
 
   const note = document.querySelector("#telemetry-delivery-note");
   if (backend === "builtin") {
-    note.textContent = "样本由内置 SQLite 保存并驱动本页统计。不会加载任何外部适配器。";
+    note.textContent = msg("样本由内置 SQLite 保存并驱动本页统计。不会加载任何外部适配器。");
   } else if (deliveryMode === "direct") {
-    note.textContent = "浏览器取得临时目标后直接发送，节省 Passkey-Auth 带宽和 CPU；目标必须支持浏览器跨域或免预检文本 POST。";
+    note.textContent = msg("浏览器取得临时目标后直接发送，节省 Passkey-Auth 带宽和 CPU；目标必须支持浏览器跨域或免预检文本 POST。");
   } else {
-    note.textContent = "浏览器只连接 Passkey-Auth；服务端验证样本后立即入有界队列，由后台线程转发，不等待外部服务响应。";
+    note.textContent = msg("浏览器只连接 Passkey-Auth；服务端验证样本后立即入有界队列，由后台线程转发，不等待外部服务响应。");
   }
 }
 
@@ -988,17 +988,17 @@ function renderTelemetryDeliveryStatus() {
   const settings = telemetryState.settings;
   const target = document.querySelector("#telemetry-delivery-status");
   if (settings.backend === "builtin") {
-    target.textContent = "当前使用内置事件库。";
+    target.textContent = msg("当前使用内置事件库。");
     return;
   }
   if (settings.deliveryMode === "direct") {
-    target.textContent = "浏览器直连模式不在 Passkey-Auth 中维护外部发送计数。";
+    target.textContent = msg("浏览器直连模式不在 Passkey-Auth 中维护外部发送计数。");
     return;
   }
   const delivery = settings.delivery;
   target.textContent = delivery.state === "idle"
-    ? "后台发送器尚未启动；第一条有效样本到达时才会按需加载。"
-    : `后台队列 ${delivery.queued}，成功 ${delivery.sent}，失败 ${delivery.failed}，丢弃 ${delivery.dropped}。`;
+    ? msg("后台发送器尚未启动；第一条有效样本到达时才会按需加载。")
+    : `${msg("后台队列")} ${delivery.queued}${msg("，成功")} ${delivery.sent}${msg("，失败")} ${delivery.failed}${msg("，丢弃")} ${delivery.dropped}${msg("。")}`;
 }
 
 function saveTelemetrySettings() {
@@ -1006,7 +1006,7 @@ function saveTelemetrySettings() {
   const defaultFeatures = [...form.querySelectorAll('[name="telemetryFeature"]:checked')]
     .map((input) => input.value);
   if (form.elements.enabled.checked && !defaultFeatures.length) {
-    setStatus("启用遥测时至少选择一种采集能力", "error");
+    setStatus(msg("启用遥测时至少选择一种采集能力"), "error");
     renderTelemetry();
     return;
   }
@@ -1035,7 +1035,7 @@ async function saveTelemetryBackend(event) {
       throw new Error();
     }
   } catch (_error) {
-    setStatus("非敏感 Headers 必须是 JSON 对象", "error");
+    setStatus(msg("非敏感 Headers 必须是 JSON 对象"), "error");
     return;
   }
   if (
@@ -1043,7 +1043,7 @@ async function saveTelemetryBackend(event) {
     && deliveryMode === "direct"
     && form.elements.customAuthMode.value !== "none"
   ) {
-    setStatus("浏览器直连不能使用服务端保存的私有认证密钥", "error");
+    setStatus(msg("浏览器直连不能使用服务端保存的私有认证密钥"), "error");
     return;
   }
 
@@ -1069,14 +1069,14 @@ async function saveTelemetryBackend(event) {
   };
   if (form.elements.jasonApiKey.value) body.jasonApiKey = form.elements.jasonApiKey.value;
   if (form.elements.customSecret.value) body.customSecret = form.elements.customSecret.value;
-  setStatus("正在保存后端配置…", "muted");
+  setStatus(msg("正在保存后端配置…"), "muted");
   try {
     await requestJson("/api/management/settings/telemetry", {
       method: "PATCH",
       body,
     });
     await loadTelemetry({ silent: true });
-    setStatus("后端配置已保存", "success", true);
+    setStatus(msg("后端配置已保存"), "success", true);
   } catch (error) {
     setStatus(error.message, "error");
     await loadTelemetry({ silent: true });
@@ -1092,7 +1092,7 @@ async function testTelemetryBackend() {
       body: {},
     });
     const latency = result.latencyMs === undefined ? "" : `，${result.latencyMs} ms`;
-    setStatus(`遥测后端连接成功${latency}`, "success", true);
+    setStatus(`${msg("遥测后端连接成功")}${latency}`, "success", true);
   } catch (error) {
     setStatus(error.message, "error");
   } finally {
@@ -1105,12 +1105,12 @@ async function pairJasonTelemetry() {
   const baseUrl = form.elements.jasonBaseUrl.value.trim();
   const pairingCode = form.elements.jasonPairingCode.value.trim();
   if (!baseUrl || !pairingCode) {
-    setStatus("请输入 jason-telemetry 地址和一次性配对码", "error");
+    setStatus(msg("请输入 jason-telemetry 地址和一次性配对码"), "error");
     return;
   }
   const button = document.querySelector("#pair-jason-telemetry");
   button.disabled = true;
-  setStatus("正在与 jason-telemetry 安全协商…", "muted");
+  setStatus(msg("正在与 jason-telemetry 安全协商…"), "muted");
   try {
     const result = await requestJson(
       "/api/management/telemetry/backend/pair-jason",
@@ -1127,7 +1127,7 @@ async function pairJasonTelemetry() {
     form.elements.jasonPairingCode.value = "";
     await loadTelemetry({ silent: true });
     const version = result.serverVersion ? `（${result.serverVersion}）` : "";
-    setStatus(`自动配对成功${version}，API Key 已保存且不会回显`, "success", true);
+    setStatus(`${msg("自动配对成功")}${version}${msg("，API Key 已保存且不会回显")}`, "success", true);
   } catch (error) {
     setStatus(error.message, "error");
   } finally {
@@ -1141,7 +1141,7 @@ function saveUserTelemetry(userId) {
   const features = [...row.querySelectorAll("[data-telemetry-user-feature]:checked")]
     .map((input) => input.value);
   if (mode === "custom" && !features.length) {
-    setStatus("自定义用户策略至少选择一种采集能力", "error");
+    setStatus(msg("自定义用户策略至少选择一种采集能力"), "error");
     renderTelemetryUsers();
     return;
   }
@@ -1153,11 +1153,11 @@ function saveUserTelemetry(userId) {
 
 function queueTelemetrySave(url, options) {
   settingsSaveChain = settingsSaveChain.then(async () => {
-    setStatus("正在自动保存…", "muted");
+    setStatus(msg("正在自动保存…"), "muted");
     try {
       await requestJson(url, options);
       await loadTelemetry({ silent: true });
-      setStatus("已自动保存", "success", true);
+      setStatus(msg("已自动保存"), "success", true);
     } catch (error) {
       setStatus(error.message, "error");
       await loadTelemetry({ silent: true });
@@ -1167,24 +1167,24 @@ function queueTelemetrySave(url, options) {
 
 async function clearTelemetry() {
   try {
-    const beforeInput = prompt("清理此时间之前的遥测数据（ISO 日期）；留空表示全部清理。");
+    const beforeInput = prompt(msg("清理此时间之前的遥测数据（ISO 日期）；留空表示全部清理。"));
     if (beforeInput === null) return;
     const before = beforeInput.trim()
       ? Math.floor(new Date(beforeInput).getTime() / 1000)
       : null;
     if (beforeInput.trim() && !Number.isFinite(before)) {
-      setStatus("日期格式无效", "error");
+      setStatus(msg("日期格式无效"), "error");
       return;
     }
     const query = before ? `?before=${before}` : "";
     const preview = await requestJson(`/api/management/telemetry/events/count${query}`);
-    if (!confirm(`将永久删除 ${preview.count} 条遥测样本。确认清理？`)) return;
+    if (!confirm(`${msg("将永久删除")} ${preview.count} ${msg("条遥测样本。确认清理？")}`)) return;
     await requestJson("/api/management/telemetry/events/clear", {
       method: "POST",
       body: { before },
     });
     await loadTelemetry({ silent: true });
-    setStatus(`已清理 ${preview.count} 条遥测样本`, "success", true);
+    setStatus(`${msg("已清理")} ${preview.count} ${msg("条遥测样本")}`, "success", true);
   } catch (error) {
     setStatus(error.message, "error");
   }
@@ -1192,10 +1192,10 @@ async function clearTelemetry() {
 
 function queueSettingsSave(url, options) {
   settingsSaveChain = settingsSaveChain.then(async () => {
-    setStatus("正在自动保存…", "muted");
+    setStatus(msg("正在自动保存…"), "muted");
     try {
       await requestJson(url, options);
-      setStatus("已自动保存", "success", true);
+      setStatus(msg("已自动保存"), "success", true);
     } catch (error) {
       setStatus(error.message, "error");
       try {
@@ -1210,16 +1210,16 @@ function queueSettingsSave(url, options) {
 
 async function clearLogs(logType) {
   try {
-    const beforeInput = prompt("清理此时间之前的日志（ISO 日期）；留空表示全部清理。");
+    const beforeInput = prompt(msg("清理此时间之前的日志（ISO 日期）；留空表示全部清理。"));
     if (beforeInput === null) return;
     const before = beforeInput.trim() ? Math.floor(new Date(beforeInput).getTime() / 1000) : null;
     if (beforeInput.trim() && !Number.isFinite(before)) {
-      setStatus("日期格式无效", "error");
+      setStatus(msg("日期格式无效"), "error");
       return;
     }
     const query = before ? `?before=${before}` : "";
     const preview = await requestJson(`/api/management/logs/${logType}/count${query}`);
-    if (!confirm(`将永久删除 ${preview.count} 条日志。确认清理？`)) return;
+    if (!confirm(`${msg("将永久删除")} ${preview.count} ${msg("条日志。确认清理？")}`)) return;
     await mutate(`/api/management/logs/${logType}/clear`, {
       method: "POST",
       body: { before },
@@ -1242,7 +1242,7 @@ async function mutate(url, options, { reauthenticate = false } = {}) {
       return;
     }
     await loadOverview();
-    setStatus("更改已保存", "success", true);
+    setStatus(msg("更改已保存"), "success", true);
   } catch (error) {
     setStatus(error.message, "error");
   }
@@ -1266,7 +1266,7 @@ async function requestJson(url, options = {}) {
 function serializeManagementOperation(work) {
   const epoch = managementChannelEpoch;
   const result = managementOperations.then(() => {
-    if (epoch !== managementChannelEpoch) throw new Error("管理通道已更改，请重新验证后再试");
+    if (epoch !== managementChannelEpoch) throw new Error(msg("管理通道已更改，请重新验证后再试"));
     return work();
   });
   managementOperations = result.catch(() => {});
@@ -1280,7 +1280,7 @@ function redirectManagementReauth() {
   const returnTo = `${window.location.pathname}${window.location.search}${window.location.hash}`;
   const query = new URLSearchParams({ mode: "reauth", return_to: returnTo });
   window.location.assign(`/auth/passkey?${query}`);
-  throw new Error("正在前往标准 Passkey 验证页面");
+  throw new Error(msg("正在前往标准 Passkey 验证页面"));
 }
 
 async function requestJsonDirect(url, options = {}) {
@@ -1314,7 +1314,7 @@ async function requestJsonDirect(url, options = {}) {
     redirectManagementReauth();
   }
   if (!response.ok) {
-    const error = new Error(data.error || "请求失败");
+    const error = new Error(data.error || msg("请求失败"));
     error.status = response.status;
     error.reauthRequired = response.status === 428 || !!data.reauth_required;
     throw error;
@@ -1330,7 +1330,7 @@ async function startManagementChannel() {
     !window.crypto.subtle ||
     typeof window.EventSource !== "function"
   ) {
-    throw new Error("浏览器无法建立安全管理通道");
+    throw new Error(msg("浏览器无法建立安全管理通道"));
   }
   const epoch = managementChannelEpoch;
   const starting = (async () => {
@@ -1359,7 +1359,7 @@ async function startManagementChannel() {
       body: { publicKeyJwk },
       skipReauth: true,
     });
-    if (epoch !== managementChannelEpoch) throw new Error("管理通道已更改，请重新验证后再试");
+    if (epoch !== managementChannelEpoch) throw new Error(msg("管理通道已更改，请重新验证后再试"));
     managementChannel = {
       active: true,
       channelId: started.channel_id,
@@ -1478,7 +1478,7 @@ async function sendManagementChannelAckDirect() {
 }
 
 async function managementChannelHeaders(purpose, method, url) {
-  if (!managementChannel.active || !managementChannel.serverNonce) throw new Error("安全管理通道尚未就绪");
+  if (!managementChannel.active || !managementChannel.serverNonce) throw new Error(msg("安全管理通道尚未就绪"));
   const path = new URL(url, window.location.origin).pathname;
   const network = networkHints();
   try {
@@ -1501,7 +1501,7 @@ async function managementChannelHeaders(purpose, method, url) {
       "X-Management-Channel-Save-Data": payload.saveData ? "1" : "0",
     };
   } catch (_error) {
-    throw new Error("管理请求签名失败，请重新验证后再试");
+    throw new Error(msg("管理请求签名失败，请重新验证后再试"));
   }
 }
 
@@ -1537,7 +1537,7 @@ async function signedChannelPayload({
     managementChannel.keyPair.privateKey,
     new TextEncoder().encode(message),
   );
-  if (managementChannel !== channel) throw new Error("管理通道已更改，请重新验证后再试");
+  if (managementChannel !== channel) throw new Error(msg("管理通道已更改，请重新验证后再试"));
   return {
     channelId: managementChannel.channelId,
     counter,
@@ -1602,13 +1602,13 @@ document.addEventListener("visibilitychange", () => {
 function renderList(selector, items, renderer) {
   document.querySelector(selector).innerHTML = items.length
     ? items.map(renderer).join("")
-    : '<p class="empty">暂无数据</p>';
+    : `<p class="empty">${msg("暂无数据")}</p>`;
 }
 
 function renderInteractiveChart(selector, items, options = {}) {
   const target = document.querySelector(selector);
   if (!items.length) {
-    target.innerHTML = `<p class="muted chart-empty">${escapeHtml(options.emptyText || "暂无数据")}</p>`;
+    target.innerHTML = `<p class="muted chart-empty">${escapeHtml(options.emptyText || msg("暂无数据"))}</p>`;
     return;
   }
   const maximum = Math.max(...items.map((item) => Number(item.count) || 0), 1);
@@ -1621,7 +1621,7 @@ function renderInteractiveChart(selector, items, options = {}) {
       ? Math.min(Math.max(Math.ceil(width / 10) * 10, 10), 100)
       : 0;
     const active = Boolean(options.activeKey && options.activeKey === itemKey);
-    const tooltip = `${label}: ${count.toLocaleString()} 条`;
+    const tooltip = `${label}: ${count.toLocaleString()} ${msg("条")}`;
     return `
       <button
         type="button"

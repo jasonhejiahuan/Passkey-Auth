@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="{{ locale }}">
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -11,9 +11,9 @@
       <section class="oauth-panel result-panel" aria-labelledby="title">
         <p class="eyebrow">login.xxxxx callback</p>
         {% if ok %}
-          <h1 id="title">原网站登录成功</h1>
+          <h1 id="title">{{ t("原网站登录成功") }}</h1>
           <p class="copy">
-            callback 已收到 challenge 成功参数，并在服务端完成签名、状态和一次性消费校验。
+            {{ t("callback 已收到 challenge 成功参数，并在服务端完成签名、状态和一次性消费校验。") }}
           </p>
           <dl class="meta">
             <div>
@@ -26,8 +26,8 @@
             </div>
           </dl>
         {% else %}
-          <h1 id="title">原网站登录失败</h1>
-          <output class="status error">{{ error }} {{ error_description }}</output>
+          <h1 id="title">{{ t("原网站登录失败") }}</h1>
+          <output class="status error">{{ error }} {{ t(error_description) }}</output>
         {% endif %}
 
         <section class="debug-section" aria-label="Challenge callback debug data">
@@ -37,7 +37,7 @@
           <pre>{{ user | tojson(indent=2) }}</pre>
         </section>
 
-        <a class="secondary-link" href="{{ url_for('link_login_demo') }}">返回原网站</a>
+        <a class="secondary-link" href="{{ url_for('link_login_demo') }}">{{ t("返回原网站") }}</a>
       </section>
     </main>
   </body>

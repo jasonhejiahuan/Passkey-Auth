@@ -24,6 +24,7 @@ from werkzeug.exceptions import HTTPException
 from werkzeug.middleware.proxy_fix import ProxyFix
 
 from .config import AppConfig, ServerConfig
+from .i18n import install_localization, localize_script, request_locale, translate
 from .management import create_management_blueprint
 from .oauth_security import new_authorization_code, valid_s256_challenge, verify_code_pkce
 from .register_client import REGISTER_CLIENT_JS
@@ -46,6 +47,7 @@ def create_app() -> Flask:
     app.secret_key = config.flask_secret_key
     app.config.update(config.flask_mapping())
     _configure_proxy_support(app)
+    install_localization(app)
 
     store = PasskeyStore(config.passkey_database)
     app.extensions["passkey_store"] = store
@@ -753,8 +755,8 @@ def create_app() -> Flask:
                     "ok": True,
                     "register": {
                         "usernameMaxLength": 64,
-                        "usernamePlaceholder": "用户名",
-                        "buttonText": "注册",
+                        "usernamePlaceholder": translate("用户名"),
+                        "buttonText": translate("注册"),
                         "clientPath": "/api/ui/register-client.js",
                     },
                 }
@@ -766,7 +768,7 @@ def create_app() -> Flask:
         if not _registration_enabled(app):
             return _no_store(
                 app.response_class(
-                    "throw new Error('注册功能未启用');",
+                    "throw new Error(" + json.dumps(translate("注册功能未启用")) + ");",
                     status=403,
                     mimetype="application/javascript",
                 )
@@ -774,14 +776,14 @@ def create_app() -> Flask:
         if not _registration_unlocked():
             return _no_store(
                 app.response_class(
-                    "throw new Error('注册入口未解锁或已过期');",
+                    "throw new Error(" + json.dumps(translate("注册入口未解锁或已过期")) + ");",
                     status=403,
                     mimetype="application/javascript",
                 )
             )
         return _no_store(
             app.response_class(
-                REGISTER_CLIENT_JS,
+                localize_script(REGISTER_CLIENT_JS, request_locale()),
                 mimetype="application/javascript",
             )
         )
@@ -1787,7 +1789,7 @@ def _oauth_redirect_error(
             redirect_uri,
             {
                 "error": error,
-                "error_description": error_description,
+                "error_description": translate(error_description),
                 "state": state,
             },
         )
@@ -1935,7 +1937,7 @@ def _clear_admin_recovery_state() -> None:
 
 
 def _error(message: str, status: int):
-    return jsonify({"ok": False, "error": message}), status
+    return jsonify({"ok": False, "error": translate(message)}), status
 
 
 def _no_store(response):

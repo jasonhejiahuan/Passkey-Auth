@@ -36,6 +36,7 @@ export interface SessionRow {
   expires_at: number;
 }
 export interface Context {
+  locale: import("./i18n").Locale;
   request: Request;
   url: URL;
   env: Env;

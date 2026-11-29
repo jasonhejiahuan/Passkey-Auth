@@ -25,6 +25,7 @@ from flask import (
 )
 from webauthn.helpers import base64url_to_bytes, bytes_to_base64url
 
+from .i18n import translate
 from .storage import PasskeyStore, User
 from .webauthn_service import normalize_username
 
@@ -799,27 +800,27 @@ def _overview_payload(
     delivery = telemetry_settings.get("delivery", {})
     if telemetry_backend == "builtin":
         telemetry_value = int(telemetry_summary.get("last24h") or 0)
-        telemetry_detail = "24 小时内本地样本"
+        telemetry_detail = translate("24 小时内本地样本")
     elif telemetry_settings.get("deliveryMode") == "direct":
-        telemetry_value = "直连"
-        telemetry_detail = "浏览器直接发送"
+        telemetry_value = translate("直连")
+        telemetry_detail = translate("浏览器直接发送")
     else:
         telemetry_value = int(delivery.get("queued") or 0)
-        telemetry_detail = "外部队列等待发送"
+        telemetry_detail = translate("外部队列等待发送")
 
     return {
         "summary": {
             "users": {
                 "value": len(users),
-                "detail": f"{len(active_users)} 个启用账户",
+                "detail": translate("{count} 个启用账户").format(count=len(active_users)),
             },
             "platforms": {
                 "value": len(enabled_platforms),
-                "detail": f"共 {len(platforms)} 个平台",
+                "detail": translate("共 {count} 个平台").format(count=len(platforms)),
             },
             "loginSuccessRate24h": {
                 "value": login_success_rate,
-                "detail": f"{len(recent_logins)} 次登录尝试",
+                "detail": translate("{count} 次登录尝试").format(count=len(recent_logins)),
             },
             "telemetry24h": {
                 "value": telemetry_value,
@@ -831,30 +832,30 @@ def _overview_payload(
             "loginResults": _count_items(
                 recent_logins,
                 labels={
-                    "success": "成功",
-                    "failure": "失败",
+                    "success": translate("成功"),
+                    "failure": translate("失败"),
                 },
                 key=lambda entry: str(entry.get("result") or "unknown"),
             ),
             "platformStatus": [
-                {"key": "enabled", "label": "已启用", "count": len(enabled_platforms)},
+                {"key": "enabled", "label": translate("已启用"), "count": len(enabled_platforms)},
                 {
                     "key": "disabled",
-                    "label": "已停用",
+                    "label": translate("已停用"),
                     "count": len(platforms) - len(enabled_platforms),
                 },
             ],
             "passkeyCoverage": [
                 {
                     "key": "with-passkey",
-                    "label": "已有 Passkey",
+                    "label": translate("已有 Passkey"),
                     "count": len(
                         [user for user in users if int(user.get("credentialCount") or 0) > 0]
                     ),
                 },
                 {
                     "key": "without-passkey",
-                    "label": "尚无 Passkey",
+                    "label": translate("尚无 Passkey"),
                     "count": len(
                         [user for user in users if int(user.get("credentialCount") or 0) == 0]
                     ),
@@ -1320,7 +1321,7 @@ def _iso(value) -> str:
 
 
 def _error(message: str, status: int):
-    return _no_store((jsonify({"ok": False, "error": message}), status))
+    return _no_store((jsonify({"ok": False, "error": translate(message)}), status))
 
 
 def _action_token_error(reason: str):

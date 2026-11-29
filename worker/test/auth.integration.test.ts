@@ -382,6 +382,23 @@ beforeEach(async () => {
 });
 
 describe("native authentication routes with real WebAuthn signatures", () => {
+  it("negotiates the browser language for HTML and public authentication errors", async () => {
+    const browser = new Browser();
+    const english = { "accept-language": "ja, en-US;q=0.9, zh-CN;q=0.5" };
+    const home = await browser.request("/", "GET", undefined, english);
+    expect(home.headers.get("content-language")).toBe("en");
+    expect(home.headers.get("vary")).toContain("Accept-Language");
+    expect(home.headers.get("cache-control")).toContain("no-store");
+    expect(await home.text()).toContain('src="/static/en/main.js"');
+    const denied = await browser.request("/api/ui/intent", "POST", { intent: "unknown" }, english);
+    expect(await denied.json()).toMatchObject({ error: "Unknown action" });
+    const login = await browser.request("/auth/passkey", "GET", undefined, {
+      "accept-language": "zh-CN,en;q=0.5",
+    });
+    expect(login.headers.get("content-language")).toBe("zh-CN");
+    expect(await login.text()).toContain('src="/static/oauth_authorize.js"');
+  });
+
   it("uses display hints while enforcing the primary verification policy saved with each challenge", async () => {
     const { authenticator } = await signup();
     await sql("INSERT INTO app_settings VALUES ('passkey_hints','[\"hybrid\"]',unixepoch())");

@@ -1,3 +1,4 @@
+import { text } from "./i18n";
 import type { Context, UserRow, ClientRow } from "./types";
 import {
   body,
@@ -154,7 +155,7 @@ async function authorize(c: Context) {
       400,
     );
   const err = (e: string, d: string) =>
-    redirect(withParams(uri, { error: e, error_description: d, state }));
+    redirect(withParams(uri, { error: e, error_description: text(c.locale, d), state }));
   if (q.get("response_type") !== "code")
     return err("unsupported_response_type", "仅支持 authorization code flow");
   if (!state || state.length > 512)

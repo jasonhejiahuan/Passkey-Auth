@@ -61,6 +61,7 @@ async function newPage(transport = "internal") {
   const context = await browser.newContext({
     viewport: { width: 1280, height: 900 },
     colorScheme: "light",
+    locale: "zh-CN",
   });
   const page = await context.newPage();
   currentPage = page;
@@ -722,6 +723,45 @@ try {
     [],
     "Disabled telemetry creates no browser work",
   );
+  const localizedContext = await browser.newContext({
+    locale: "en-GB",
+    storageState: await admin.context().storageState(),
+  });
+  try {
+    const localized = await localizedContext.newPage();
+    const scripts = [];
+    localized.on("request", (request) => {
+      if (request.resourceType() === "script")
+        scripts.push(new URL(request.url()).pathname);
+    });
+    localized.on("pageerror", (error) => observedErrors.push(error.name));
+    localized.on("console", (message) => {
+      if (message.type() === "error" && message.text().includes("Content Security Policy"))
+        observedErrors.push("ContentSecurityPolicy");
+    });
+    for (const [name, viewport] of [
+      ["desktop", { width: 1280, height: 900 }],
+      ["mobile", { width: 390, height: 844 }],
+    ]) {
+      await localized.setViewportSize(viewport);
+      const homepage = await localized.goto(origin);
+      assert.equal(homepage.headers()["content-language"], "en");
+      await expect(localized.locator("html")).toHaveAttribute("lang", "en");
+      await expect(localized.locator("#logo-button")).toBeVisible();
+      await capture(localized, `${name}-home-en`);
+      await localized.goto(`${origin}/management`);
+      await expect(localized.locator("#view-title")).toHaveText("Overview");
+      await expect(localized.locator("#overview-summary .metric-card").first()).toBeVisible();
+      await expect(localized.locator("#overview-summary")).toContainText("Active accounts:");
+      await capture(localized, `${name}-management-en`);
+    }
+    assert(scripts.includes("/static/en/main.js"));
+    assert(scripts.includes("/static/en/management.js"));
+    assert(!scripts.includes("/static/main.js"));
+    assert(!scripts.includes("/static/management.js"));
+  } finally {
+    await localizedContext.close();
+  }
   assert.deepEqual(failedResponses.filter(response => response.status >= 500), [], "No server failures during browser acceptance");
   assert.deepEqual(
     observedErrors,

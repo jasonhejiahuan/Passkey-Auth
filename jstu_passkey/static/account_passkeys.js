@@ -29,7 +29,7 @@
     });
     const result = await response.json();
     if (!response.ok) {
-      const error = new Error(result.error || "操作未完成，请重试");
+      const error = new Error(result.error || msg("操作未完成，请重试"));
       error.reauthRequired = result.reauthRequired === true;
       throw error;
     }
@@ -47,7 +47,7 @@
     return values.map(value => ({ ...value, id: decode(value.id) }));
   }
   async function reauthenticate(signal) {
-    showStatus("验证当前 Passkey");
+    showStatus(msg("验证当前 Passkey"));
     const { authFlowToken } = await request("/auth/passkey/flow", {}, signal);
     const { publicKey } = await request("/auth/passkey/options", { mode: "reauth", authFlowToken }, signal);
     const credential = await navigator.credentials.get({
@@ -82,7 +82,7 @@
       const title = document.createElement("strong");
       title.textContent = `Passkey #${key.id}`;
       const state = document.createElement("span");
-      state.textContent = key.disabledAt !== null ? "已停用" : key.backedUp ? "已同步" : "已启用";
+      state.textContent = key.disabledAt !== null ? msg("已停用") : key.backedUp ? msg("已同步") : msg("已启用");
       const date = document.createElement("time");
       const created = new Date(key.createdAt * 1000);
       date.dateTime = created.toISOString();
@@ -131,7 +131,7 @@
   add.addEventListener("click", async () => {
     if (add.disabled || !csrfToken) return;
     if (!window.isSecureContext || !window.PublicKeyCredential) {
-      showStatus("当前浏览器无法使用 Passkey", "error");
+      showStatus(msg("当前浏览器无法使用 Passkey"), "error");
       return;
     }
     const turn = ++generation;
@@ -150,7 +150,7 @@
         await reauthenticate(signal);
         options = await request("/api/account/passkeys/options", { csrfToken, ...(authenticator.value ? { authenticator: authenticator.value } : {}) }, signal);
       }
-      showStatus("创建新的 Passkey");
+      showStatus(msg("创建新的 Passkey"));
       const publicKey = options.publicKey;
       const credential = await navigator.credentials.create({
         publicKey: {
@@ -176,14 +176,14 @@
       }, signal);
       await refresh(signal);
       if (turn === generation) {
-        showStatus("Passkey 已添加");
+        showStatus(msg("Passkey 已添加"));
         document.dispatchEvent(new CustomEvent("passkey-credentials-changed"));
       }
     } catch (error) {
       if (signal.aborted || turn !== generation) return;
       const cancelled = ["AbortError", "NotAllowedError", "TimeoutError"].includes(error.name);
       const duplicate = error.name === "InvalidStateError";
-      showStatus(cancelled ? "已取消" : duplicate ? "此认证器已保存当前账号的 Passkey" : error.message, cancelled ? "" : "error");
+      showStatus(cancelled ? msg("已取消") : duplicate ? msg("此认证器已保存当前账号的 Passkey") : error.message, cancelled ? "" : "error");
     } finally {
       if (turn === generation) {
         add.disabled = false;

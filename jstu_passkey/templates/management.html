@@ -1,15 +1,15 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="{{ locale }}">
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="management-csrf-token" content="{{ csrf_token }}">
     <title>Passkey Management</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='management.css') }}">
-    <script defer src="{{ url_for('static', filename='management.js') }}"></script>
+    <script defer src="{{ client_script('management.js') }}"></script>
     {% if account_passkeys_enabled %}
       <link rel="stylesheet" href="{{ url_for('static', filename='account_passkeys.css') }}">
-      <script defer src="{{ url_for('static', filename='account_passkeys.js') }}"></script>
+      <script defer src="{{ client_script('account_passkeys.js') }}"></script>
     {% endif %}
   </head>
   <body>
@@ -28,22 +28,22 @@
           </picture>
           <span>Passkey Management</span>
         </div>
-        <nav aria-label="管理区域">
-          <button class="nav-item is-active" data-view="overview">概览</button>
-          <button class="nav-item" data-view="users">用户</button>
-          <button class="nav-item" data-view="platforms">平台</button>
-          <button class="nav-item" data-view="login-history">登录历史</button>
-          <button class="nav-item" data-view="audit-logs">审计日志</button>
-          <button class="nav-item" data-view="telemetry">遥测</button>
-          <button class="nav-item" data-view="settings">设置</button>
-          <button class="nav-item" data-view="passkey-settings">Passkey 高级设置</button>
+        <nav aria-label="{{ t("管理区域") }}">
+          <button class="nav-item is-active" data-view="overview">{{ t("概览") }}</button>
+          <button class="nav-item" data-view="users">{{ t("用户") }}</button>
+          <button class="nav-item" data-view="platforms">{{ t("平台") }}</button>
+          <button class="nav-item" data-view="login-history">{{ t("登录历史") }}</button>
+          <button class="nav-item" data-view="audit-logs">{{ t("审计日志") }}</button>
+          <button class="nav-item" data-view="telemetry">{{ t("遥测") }}</button>
+          <button class="nav-item" data-view="settings">{{ t("设置") }}</button>
+          <button class="nav-item" data-view="passkey-settings">{{ t("Passkey 高级设置") }}</button>
         </nav>
         <div class="sidebar-actions">
           {% if account_passkeys_enabled %}
-            <button id="account-passkeys-button" class="quiet-button" type="button">我的 Passkeys</button>
+            <button id="account-passkeys-button" class="quiet-button" type="button">{{ t("我的 Passkeys") }}</button>
           {% endif %}
-          <button id="refresh-button" class="quiet-button">刷新数据</button>
-          <button id="logout-button" class="logout-button">退出登录</button>
+          <button id="refresh-button" class="quiet-button">{{ t("刷新数据") }}</button>
+          <button id="logout-button" class="logout-button">{{ t("退出登录") }}</button>
         </div>
       </aside>
 
@@ -51,7 +51,7 @@
         <header class="workspace-header">
           <div>
             <p class="eyebrow">Passkey-Auth</p>
-            <h1 id="view-title">概览</h1>
+            <h1 id="view-title">{{ t("概览") }}</h1>
           </div>
           <output id="management-status" role="status" aria-live="polite" hidden></output>
         </header>
@@ -61,9 +61,9 @@
             <div class="panel-header">
               <div>
                 <p class="eyebrow">Health</p>
-                <h2 id="overview-priority-title">运行状态</h2>
+                <h2 id="overview-priority-title">{{ t("运行状态") }}</h2>
               </div>
-              <button type="button" class="quiet-button" id="overview-clear-filter" hidden>清除筛选</button>
+              <button type="button" class="quiet-button" id="overview-clear-filter" hidden>{{ t("清除筛选") }}</button>
             </div>
             <div id="overview-summary" class="metric-grid priority-grid"></div>
           </section>
@@ -72,25 +72,25 @@
             <div class="panel-header">
               <div>
                 <p class="eyebrow">Signals</p>
-                <h2 id="overview-analysis-title">交互图表</h2>
+                <h2 id="overview-analysis-title">{{ t("交互图表") }}</h2>
               </div>
               <p id="overview-filter-status" class="filter-status" aria-live="polite"></p>
             </div>
             <div class="overview-chart-grid">
               <section class="chart-card">
-                <h3>24 小时登录结果</h3>
+                <h3>{{ t("24 小时登录结果") }}</h3>
                 <div id="overview-login-chart"></div>
               </section>
               <section class="chart-card">
-                <h3>平台状态</h3>
+                <h3>{{ t("平台状态") }}</h3>
                 <div id="overview-platform-chart"></div>
               </section>
               <section class="chart-card">
-                <h3>Passkey 覆盖率</h3>
+                <h3>{{ t("Passkey 覆盖率") }}</h3>
                 <div id="overview-passkey-chart"></div>
               </section>
               <section class="chart-card">
-                <h3>最近审计活动</h3>
+                <h3>{{ t("最近审计活动") }}</h3>
                 <div id="overview-audit-chart"></div>
               </section>
             </div>
@@ -100,7 +100,7 @@
             <div class="panel-header">
               <div>
                 <p class="eyebrow">Recent</p>
-                <h2 id="overview-details-title">摘要明细</h2>
+                <h2 id="overview-details-title">{{ t("摘要明细") }}</h2>
               </div>
             </div>
             <div id="overview-details-list" class="data-list overview-details-list"></div>
@@ -109,32 +109,32 @@
 
         <section id="users-view" class="view">
           <div class="toolbar">
-            <input id="user-search" type="search" placeholder="搜索用户名或 sub">
-            <a class="button-link" href="/api/management/export/users.csv">导出 CSV</a>
+            <input id="user-search" type="search" placeholder="{{ t("搜索用户名或 sub") }}">
+            <a class="button-link" href="/api/management/export/users.csv">{{ t("导出 CSV") }}</a>
           </div>
           <div id="users-list" class="data-list"></div>
         </section>
 
         <section id="platforms-view" class="view">
           <div class="toolbar">
-            <button id="new-platform-button" class="primary-button">新建平台</button>
-            <a class="button-link" href="/api/management/export/platforms.csv">导出 CSV</a>
+            <button id="new-platform-button" class="primary-button">{{ t("新建平台") }}</button>
+            <a class="button-link" href="/api/management/export/platforms.csv">{{ t("导出 CSV") }}</a>
           </div>
           <div id="platforms-list" class="data-list"></div>
         </section>
 
         <section id="login-history-view" class="view">
           <div class="toolbar">
-            <a class="button-link" href="/api/management/export/login-history.csv">导出 CSV</a>
-            <button class="danger-button" data-clear-log="login">清理登录历史</button>
+            <a class="button-link" href="/api/management/export/login-history.csv">{{ t("导出 CSV") }}</a>
+            <button class="danger-button" data-clear-log="login">{{ t("清理登录历史") }}</button>
           </div>
           <div id="login-history-list" class="data-list"></div>
         </section>
 
         <section id="audit-logs-view" class="view">
           <div class="toolbar">
-            <a class="button-link" href="/api/management/export/audit-logs.csv">导出 CSV</a>
-            <button class="danger-button" data-clear-log="audit">清理审计日志</button>
+            <a class="button-link" href="/api/management/export/audit-logs.csv">{{ t("导出 CSV") }}</a>
+            <button class="danger-button" data-clear-log="audit">{{ t("清理审计日志") }}</button>
           </div>
           <div id="audit-logs-list" class="data-list"></div>
         </section>
@@ -145,142 +145,142 @@
               <form id="telemetry-settings" class="settings-card telemetry-settings-card">
                 <div>
                   <p class="eyebrow">Performance gate</p>
-                  <h2>遥测总开关</h2>
-                  <p class="muted">关闭后不读取遥测库、不修改 HTML、不加载采集脚本，也不创建网络任务。</p>
+                  <h2>{{ t("遥测总开关") }}</h2>
+                  <p class="muted">{{ t("关闭后不读取遥测库、不修改 HTML、不加载采集脚本，也不创建网络任务。") }}</p>
                 </div>
                 <label class="toggle-row telemetry-master-toggle">
                   <input name="enabled" type="checkbox">
                   <span class="toggle-control" aria-hidden="true"></span>
-                  <span>启用浏览器遥测</span>
+                  <span>{{ t("启用浏览器遥测") }}</span>
                 </label>
                 <label class="toggle-row">
                   <input name="anonymousEnabled" type="checkbox">
                   <span class="toggle-control" aria-hidden="true"></span>
-                  <span>允许未登录访客使用默认策略</span>
+                  <span>{{ t("允许未登录访客使用默认策略") }}</span>
                 </label>
                 <fieldset>
-                  <legend>默认采集能力</legend>
+                  <legend>{{ t("默认采集能力") }}</legend>
                   <div class="option-grid telemetry-feature-grid">
-                    <label class="switch-row"><input type="checkbox" name="telemetryFeature" value="screen"><span>屏幕与分辨率</span></label>
-                    <label class="switch-row"><input type="checkbox" name="telemetryFeature" value="hardware"><span>硬件摘要</span></label>
-                    <label class="switch-row"><input type="checkbox" name="telemetryFeature" value="preferences"><span>显示偏好</span></label>
-                    <label class="switch-row"><input type="checkbox" name="telemetryFeature" value="network"><span>网络能力</span></label>
-                    <label class="switch-row"><input type="checkbox" name="telemetryFeature" value="fonts"><span>系统字体探测</span></label>
-                    <label class="switch-row"><input type="checkbox" name="telemetryFeature" value="battery"><span>电池状态</span></label>
+                    <label class="switch-row"><input type="checkbox" name="telemetryFeature" value="screen"><span>{{ t("屏幕与分辨率") }}</span></label>
+                    <label class="switch-row"><input type="checkbox" name="telemetryFeature" value="hardware"><span>{{ t("硬件摘要") }}</span></label>
+                    <label class="switch-row"><input type="checkbox" name="telemetryFeature" value="preferences"><span>{{ t("显示偏好") }}</span></label>
+                    <label class="switch-row"><input type="checkbox" name="telemetryFeature" value="network"><span>{{ t("网络能力") }}</span></label>
+                    <label class="switch-row"><input type="checkbox" name="telemetryFeature" value="fonts"><span>{{ t("系统字体探测") }}</span></label>
+                    <label class="switch-row"><input type="checkbox" name="telemetryFeature" value="battery"><span>{{ t("电池状态") }}</span></label>
                   </div>
-                  <p class="field-note">精确 CPU 型号不会被现代浏览器暴露；硬件摘要仅使用逻辑核心、粗粒度内存和可用的架构提示。字体与电池属于高级信号，建议只对指定用户开启。</p>
+                  <p class="field-note">{{ t("精确 CPU 型号不会被现代浏览器暴露；硬件摘要仅使用逻辑核心、粗粒度内存和可用的架构提示。字体与电池属于高级信号，建议只对指定用户开启。") }}</p>
                 </fieldset>
                 <label>
-                  数据保留
+                  {{ t("数据保留") }}
                   <select name="retentionDays">
-                    <option value="7">7 天</option>
-                    <option value="30">30 天</option>
-                    <option value="90">90 天</option>
-                    <option value="180">180 天</option>
-                    <option value="365">365 天</option>
+                    <option value="7">{{ t("7 天") }}</option>
+                    <option value="30">{{ t("30 天") }}</option>
+                    <option value="90">{{ t("90 天") }}</option>
+                    <option value="180">{{ t("180 天") }}</option>
+                    <option value="365">{{ t("365 天") }}</option>
                   </select>
                 </label>
-                <p class="muted">设置更改后自动保存。采集会在浏览器空闲时运行，并按操作系统只下载匹配的模块。</p>
+                <p class="muted">{{ t("设置更改后自动保存。采集会在浏览器空闲时运行，并按操作系统只下载匹配的模块。") }}</p>
               </form>
 
               <form id="telemetry-backend-settings" class="settings-card">
                 <div>
                   <p class="eyebrow">Storage & delivery</p>
-                  <h2>接收端与发送路径</h2>
-                  <p class="muted">外部适配器只在被选中且收到有效样本时加载。密钥仅保存在服务端，不会回显到浏览器。</p>
+                  <h2>{{ t("接收端与发送路径") }}</h2>
+                  <p class="muted">{{ t("外部适配器只在被选中且收到有效样本时加载。密钥仅保存在服务端，不会回显到浏览器。") }}</p>
                 </div>
                 <label>
-                  遥测接收端
+                  {{ t("遥测接收端") }}
                   <select name="backend">
-                    <option value="builtin">内置 Telemetry</option>
+                    <option value="builtin">{{ t("内置 Telemetry") }}</option>
                     <option value="jason">jason-telemetry</option>
-                    <option value="custom">自定义第三方</option>
+                    <option value="custom">{{ t("自定义第三方") }}</option>
                   </select>
                 </label>
                 <label>
-                  发送路径
+                  {{ t("发送路径") }}
                   <select name="deliveryMode">
-                    <option value="relay">Passkey-Auth 服务端转发</option>
-                    <option value="direct">浏览器直接发送</option>
+                    <option value="relay">{{ t("Passkey-Auth 服务端转发") }}</option>
+                    <option value="direct">{{ t("浏览器直接发送") }}</option>
                   </select>
                 </label>
                 <p id="telemetry-delivery-note" class="field-note"></p>
 
                 <div id="telemetry-jason-fields" class="backend-fields" hidden>
                   <label>
-                    jason-telemetry 服务地址
+                    {{ t("jason-telemetry 服务地址") }}
                     <input name="jasonBaseUrl" type="url" placeholder="https://telemetry.example.com">
                   </label>
                   <label>
                     API Key
-                    <input name="jasonApiKey" type="password" autocomplete="new-password" placeholder="留空表示保持当前密钥">
+                    <input name="jasonApiKey" type="password" autocomplete="new-password" placeholder="{{ t("留空表示保持当前密钥") }}">
                   </label>
                   <label class="switch-row compact-switch">
                     <input name="clearJasonApiKey" type="checkbox">
-                    <span>清除已保存的 API Key</span>
+                    <span>{{ t("清除已保存的 API Key") }}</span>
                   </label>
                   <div class="pairing-panel">
                     <label>
-                      v13 一次性配对码
-                      <input name="jasonPairingCode" type="password" autocomplete="one-time-code" placeholder="从 jason-telemetry v13 控制台或日志获取">
+                      {{ t("v13 一次性配对码") }}
+                      <input name="jasonPairingCode" type="password" autocomplete="one-time-code" placeholder="{{ t("从 jason-telemetry v13 控制台或日志获取") }}">
                     </label>
-                    <button type="button" id="pair-jason-telemetry" class="secondary-button">自动协商并保存 API Key</button>
+                    <button type="button" id="pair-jason-telemetry" class="secondary-button">{{ t("自动协商并保存 API Key") }}</button>
                   </div>
-                  <p class="field-note">浏览器直连时，Passkey-Auth 只用 API Key 换取 v12 一次性采集地址，API Key 本身不会下发。</p>
+                  <p class="field-note">{{ t("浏览器直连时，Passkey-Auth 只用 API Key 换取 v12 一次性采集地址，API Key 本身不会下发。") }}</p>
                 </div>
 
                 <div id="telemetry-custom-fields" class="backend-fields" hidden>
                   <label>
-                    POST 地址
+                    {{ t("POST 地址") }}
                     <input name="customUrl" type="url" placeholder="https://telemetry.example.com/events">
                   </label>
                   <label>
-                    认证方式
+                    {{ t("认证方式") }}
                     <select name="customAuthMode">
-                      <option value="none">无认证</option>
+                      <option value="none">{{ t("无认证") }}</option>
                       <option value="bearer">Bearer Token</option>
-                      <option value="header">自定义私有 Header</option>
+                      <option value="header">{{ t("自定义私有 Header") }}</option>
                     </select>
                   </label>
                   <label id="telemetry-custom-auth-header">
-                    私有 Header 名称
+                    {{ t("私有 Header 名称") }}
                     <input name="customAuthHeader" type="text" placeholder="X-Api-Key">
                   </label>
                   <label id="telemetry-custom-secret">
-                    认证密钥
-                    <input name="customSecret" type="password" autocomplete="new-password" placeholder="留空表示保持当前密钥">
+                    {{ t("认证密钥") }}
+                    <input name="customSecret" type="password" autocomplete="new-password" placeholder="{{ t("留空表示保持当前密钥") }}">
                   </label>
                   <label id="telemetry-clear-custom-secret" class="switch-row compact-switch">
                     <input name="clearCustomSecret" type="checkbox">
-                    <span>清除已保存的认证密钥</span>
+                    <span>{{ t("清除已保存的认证密钥") }}</span>
                   </label>
                   <label>
-                    非敏感 Headers（JSON）
+                    {{ t("非敏感 Headers（JSON）") }}
                     <textarea name="customHeaders" rows="4" spellcheck="false" placeholder='{"X-Source":"passkey-auth"}'></textarea>
                   </label>
                   <label id="telemetry-direct-content-type">
-                    浏览器直连 Content-Type
+                    {{ t("浏览器直连 Content-Type") }}
                     <select name="customDirectContentType">
-                      <option value="text/plain">text/plain（免预检，接收端需解析 JSON 文本）</option>
-                      <option value="application/json">application/json（接收端必须允许 CORS）</option>
+                      <option value="text/plain">{{ t("text/plain（免预检，接收端需解析 JSON 文本）") }}</option>
+                      <option value="application/json">{{ t("application/json（接收端必须允许 CORS）") }}</option>
                     </select>
                   </label>
-                  <p class="field-note">直连配置会被浏览器看到，因此不能使用服务端私有 Bearer/Header 密钥；自定义 Headers 也只能放公开元数据。</p>
+                  <p class="field-note">{{ t("直连配置会被浏览器看到，因此不能使用服务端私有 Bearer/Header 密钥；自定义 Headers 也只能放公开元数据。") }}</p>
                 </div>
 
                 <label>
-                  外部请求超时
+                  {{ t("外部请求超时") }}
                   <select name="timeoutSeconds">
-                    <option value="0.5">0.5 秒</option>
-                    <option value="1">1 秒</option>
-                    <option value="2">2 秒</option>
-                    <option value="3">3 秒</option>
-                    <option value="5">5 秒</option>
+                    <option value="0.5">{{ t("0.5 秒") }}</option>
+                    <option value="1">{{ t("1 秒") }}</option>
+                    <option value="2">{{ t("2 秒") }}</option>
+                    <option value="3">{{ t("3 秒") }}</option>
+                    <option value="5">{{ t("5 秒") }}</option>
                   </select>
                 </label>
                 <div class="panel-actions">
-                  <button type="submit">保存后端配置</button>
-                  <button type="button" id="test-telemetry-backend" class="secondary-button">发送测试</button>
+                  <button type="submit">{{ t("保存后端配置") }}</button>
+                  <button type="button" id="test-telemetry-backend" class="secondary-button">{{ t("发送测试") }}</button>
                 </div>
                 <p id="telemetry-delivery-status" class="field-note"></p>
               </form>
@@ -290,29 +290,29 @@
               <header class="panel-header">
                 <div>
                   <p class="eyebrow">Live summary</p>
-                  <h2 id="telemetry-dashboard-title">统计面板</h2>
+                  <h2 id="telemetry-dashboard-title">{{ t("统计面板") }}</h2>
                 </div>
                 <div id="telemetry-local-actions" class="panel-actions">
-                  <a class="button-link" href="/api/management/export/telemetry.csv">导出 CSV</a>
-                  <button type="button" id="clear-telemetry-button" class="danger-button">清理数据</button>
+                  <a class="button-link" href="/api/management/export/telemetry.csv">{{ t("导出 CSV") }}</a>
+                  <button type="button" id="clear-telemetry-button" class="danger-button">{{ t("清理数据") }}</button>
                 </div>
               </header>
               <p id="telemetry-external-notice" class="external-telemetry-notice" hidden></p>
               <div id="telemetry-summary" class="metric-grid"></div>
               <div class="chart-filter-row">
                 <p id="telemetry-filter-status" class="filter-status" aria-live="polite"></p>
-                <button type="button" class="quiet-button" id="telemetry-clear-filter" hidden>清除筛选</button>
+                <button type="button" class="quiet-button" id="telemetry-clear-filter" hidden>{{ t("清除筛选") }}</button>
               </div>
               <div class="telemetry-chart-grid">
-                <section class="chart-card"><h3>操作系统</h3><div id="telemetry-os-chart"></div></section>
-                <section class="chart-card"><h3>浏览器</h3><div id="telemetry-browser-chart"></div></section>
-                <section class="chart-card"><h3>设备类型</h3><div id="telemetry-device-chart"></div></section>
-                <section class="chart-card"><h3>采集能力</h3><div id="telemetry-feature-chart"></div></section>
+                <section class="chart-card"><h3>{{ t("操作系统") }}</h3><div id="telemetry-os-chart"></div></section>
+                <section class="chart-card"><h3>{{ t("浏览器") }}</h3><div id="telemetry-browser-chart"></div></section>
+                <section class="chart-card"><h3>{{ t("设备类型") }}</h3><div id="telemetry-device-chart"></div></section>
+                <section class="chart-card"><h3>{{ t("采集能力") }}</h3><div id="telemetry-feature-chart"></div></section>
               </div>
               <div class="panel-header telemetry-recent-header">
                 <div>
                   <p class="eyebrow">Recent</p>
-                  <h3>最近样本</h3>
+                  <h3>{{ t("最近样本") }}</h3>
                 </div>
               </div>
               <div id="telemetry-recent-list" class="data-list telemetry-events"></div>
@@ -321,8 +321,8 @@
             <section class="telemetry-user-policies">
               <div>
                 <p class="eyebrow">Per-user delivery</p>
-                <h2>按用户策略</h2>
-                <p class="muted">关闭的用户不会收到采集脚本；自定义用户只下载所选能力需要的代码。</p>
+                <h2>{{ t("按用户策略") }}</h2>
+                <p class="muted">{{ t("关闭的用户不会收到采集脚本；自定义用户只下载所选能力需要的代码。") }}</p>
               </div>
               <div id="telemetry-users-list" class="telemetry-policy-list"></div>
             </section>
@@ -332,26 +332,26 @@
         <section id="settings-view" class="view">
           <form id="registration-settings" class="settings-card">
             <div>
-              <p class="eyebrow">注册</p>
-              <h2>注册入口</h2>
-              <p class="muted">更改后自动保存。</p>
+              <p class="eyebrow">{{ t("注册") }}</p>
+              <h2>{{ t("注册入口") }}</h2>
+              <p class="muted">{{ t("更改后自动保存。") }}</p>
             </div>
             <label>
-              状态
+              {{ t("状态") }}
               <select name="mode">
-                <option value="closed">关闭</option>
-                <option value="open">永久开放</option>
-                <option value="temporary">临时开放</option>
+                <option value="closed">{{ t("关闭") }}</option>
+                <option value="open">{{ t("永久开放") }}</option>
+                <option value="temporary">{{ t("临时开放") }}</option>
               </select>
             </label>
             <label>
-              临时开放至
+              {{ t("临时开放至") }}
               <input name="enabledUntil" type="datetime-local">
             </label>
             <label class="toggle-row">
               <input name="defaultDemoAllowed" type="checkbox">
               <span class="toggle-control" aria-hidden="true"></span>
-              <span>新用户默认允许使用内置示例</span>
+              <span>{{ t("新用户默认允许使用内置示例") }}</span>
             </label>
           </form>
         </section>
@@ -360,25 +360,25 @@
           <form id="passkey-settings" class="settings-card settings-card-wide">
             <div>
               <p class="eyebrow">WebAuthn</p>
-              <h2>Passkey 高级设置</h2>
-              <p class="muted">更改后自动保存，并影响之后创建和验证的 Passkey；不会改写已有凭据。</p>
+              <h2>{{ t("Passkey 高级设置") }}</h2>
+              <p class="muted">{{ t("更改后自动保存，并影响之后创建和验证的 Passkey；不会改写已有凭据。") }}</p>
             </div>
 
             <label>
-              公钥签名算法预设
+              {{ t("公钥签名算法预设") }}
               <select name="algorithmPreset">
-                <option value="recommended">推荐兼容（ES256、EdDSA、RS256）</option>
-                <option value="modern">现代设备（ES256、EdDSA）</option>
-                <option value="maximum">最大兼容（全部安全算法）</option>
-                <option value="custom">自定义</option>
+                <option value="recommended">{{ t("推荐兼容（ES256、EdDSA、RS256）") }}</option>
+                <option value="modern">{{ t("现代设备（ES256、EdDSA）") }}</option>
+                <option value="maximum">{{ t("最大兼容（全部安全算法）") }}</option>
+                <option value="custom">{{ t("自定义") }}</option>
               </select>
             </label>
             <fieldset>
-              <legend>启用的公钥签名算法</legend>
+              <legend>{{ t("启用的公钥签名算法") }}</legend>
               <div class="option-grid">
-                <label class="switch-row"><input type="checkbox" name="algorithm" value="-7"><span>ES256 · 推荐</span></label>
+                <label class="switch-row"><input type="checkbox" name="algorithm" value="-7"><span>{{ t("ES256 · 推荐") }}</span></label>
                 <label class="switch-row"><input type="checkbox" name="algorithm" value="-8"><span>EdDSA</span></label>
-                <label class="switch-row"><input type="checkbox" name="algorithm" value="-257"><span>RS256 · 兼容</span></label>
+                <label class="switch-row"><input type="checkbox" name="algorithm" value="-257"><span>{{ t("RS256 · 兼容") }}</span></label>
                 <label class="switch-row"><input type="checkbox" name="algorithm" value="-36"><span>ES512</span></label>
                 <label class="switch-row"><input type="checkbox" name="algorithm" value="-37"><span>PS256</span></label>
                 <label class="switch-row"><input type="checkbox" name="algorithm" value="-38"><span>PS384</span></label>
@@ -390,46 +390,46 @@
 
             <div class="settings-grid">
               <label>
-                认证器类型
+                {{ t("认证器类型") }}
                 <select name="authenticatorAttachment">
-                  <option value="any">不限（推荐）</option>
-                  <option value="platform">仅本机认证器</option>
-                  <option value="cross-platform">仅安全密钥</option>
+                  <option value="any">{{ t("不限（推荐）") }}</option>
+                  <option value="platform">{{ t("仅本机认证器") }}</option>
+                  <option value="cross-platform">{{ t("仅安全密钥") }}</option>
                 </select>
               </label>
               <label>
                 Resident Key
                 <select name="residentKey">
-                  <option value="required">必须 · 支持无用户名登录</option>
-                  <option value="preferred">优先</option>
-                  <option value="discouraged">不建议使用</option>
+                  <option value="required">{{ t("必须 · 支持无用户名登录") }}</option>
+                  <option value="preferred">{{ t("优先") }}</option>
+                  <option value="discouraged">{{ t("不建议使用") }}</option>
                 </select>
               </label>
               <label>
-                用户验证
+                {{ t("用户验证") }}
                 <select name="userVerification">
-                  <option value="preferred">优先（推荐）</option>
-                  <option value="required">必须验证指纹、面容或 PIN</option>
-                  <option value="discouraged">仅确认用户在场</option>
+                  <option value="preferred">{{ t("优先（推荐）") }}</option>
+                  <option value="required">{{ t("必须验证指纹、面容或 PIN") }}</option>
+                  <option value="discouraged">{{ t("仅确认用户在场") }}</option>
                 </select>
               </label>
               <label>
                 Attestation
                 <select name="attestation">
-                  <option value="none">不请求（推荐）</option>
-                  <option value="indirect">间接证明</option>
-                  <option value="direct">直接证明</option>
-                  <option value="enterprise">企业证明</option>
+                  <option value="none">{{ t("不请求（推荐）") }}</option>
+                  <option value="indirect">{{ t("间接证明") }}</option>
+                  <option value="direct">{{ t("直接证明") }}</option>
+                  <option value="enterprise">{{ t("企业证明") }}</option>
                 </select>
               </label>
               <label>
-                浏览器认证器提示
+                {{ t("浏览器认证器提示") }}
                 <select name="hintPreset">
-                  <option value="all">本机优先，允许安全密钥和跨设备</option>
-                  <option value="client-device">优先本机 Passkey</option>
-                  <option value="security-key">优先安全密钥</option>
-                  <option value="hybrid">优先手机跨设备认证</option>
-                  <option value="none">不提供提示</option>
+                  <option value="all">{{ t("本机优先，允许安全密钥和跨设备") }}</option>
+                  <option value="client-device">{{ t("优先本机 Passkey") }}</option>
+                  <option value="security-key">{{ t("优先安全密钥") }}</option>
+                  <option value="hybrid">{{ t("优先手机跨设备认证") }}</option>
+                  <option value="none">{{ t("不提供提示") }}</option>
                 </select>
               </label>
             </div>
@@ -437,7 +437,7 @@
             <label class="toggle-row">
               <input name="excludeCredentials" type="checkbox">
               <span class="toggle-control" aria-hidden="true"></span>
-              <span>注册时排除账户已有凭据，避免重复注册</span>
+              <span>{{ t("注册时排除账户已有凭据，避免重复注册") }}</span>
             </label>
           </form>
         </section>
@@ -447,8 +447,8 @@
     <dialog id="editor-dialog">
       <form id="editor-form" method="dialog">
         <header>
-          <h2 id="editor-title">编辑</h2>
-          <button class="icon-button" value="cancel" aria-label="关闭">关闭</button>
+          <h2 id="editor-title">{{ t("编辑") }}</h2>
+          <button class="icon-button" value="cancel" aria-label="{{ t("关闭") }}">{{ t("关闭") }}</button>
         </header>
         <div id="editor-content"></div>
       </form>

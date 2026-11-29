@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="{{ locale }}">
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -21,7 +21,7 @@
             <dd>{{ redirect_uri }}</dd>
           </div>
         </dl>
-        <a class="primary-link" href="{{ authorize_url }}">使用 Passkey-Auth 登录</a>
+        <a class="primary-link" href="{{ authorize_url }}">{{ t("使用 Passkey-Auth 登录") }}</a>
       </section>
     </main>
   </body>
